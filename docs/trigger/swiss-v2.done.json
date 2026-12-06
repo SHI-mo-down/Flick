@@ -1,0 +1,53 @@
+{
+  "task_id": "swiss-v2",
+  "fired_at": "2026-12-06T11:36:19.362Z",
+  "checks": 14,
+  "probes": [
+    "design/d-swiss-v2/variants-a.html"
+  ],
+  "artifacts": [
+    {
+      "html": "design/d-swiss-v2/variants-a.html",
+      "png": "assets/shots/d-var-a.png",
+      "viewport": [
+        1280,
+        900
+      ],
+      "dsf": 2
+    },
+    {
+      "html": "design/d-swiss-v2/variants-b.html",
+      "png": "assets/shots/d-var-b.png",
+      "viewport": [
+        1280,
+        900
+      ],
+      "dsf": 2
+    },
+    {
+      "html": "design/d-swiss-v2/desktop.html",
+      "png": "assets/shots/d-desktop.png",
+      "viewport": [
+        1920,
+        1080
+      ],
+      "dsf": 1
+    },
+    {
+      "html": "design/d-swiss-v2/interactive.html",
+      "png": "assets/shots/d-interactive.png",
+      "viewport": [
+        1280,
+        900
+      ],
+      "dsf": 2
+    }
+  ],
+  "screenshots_sha256": {
+    "D1-D3 变体": "f6be485d47851ea21dade5ab12a4d348bf80c743fbbc3a5d353b2653f690b048",
+    "D4-D6 变体": "04ddbe407988e2e9af61648756f63da672683ce35dfa8bc8ca057cbf11368492",
+    "真实桌面 1:1": "a61195c8ca61b2876ff0efaecfe14e48a80d8eae952bded64f7b011bfc72db17",
+    "可交互流程": "e3f653a7237e6e93a78a20bad12f7f72f1b29d5bfd88d0649640670b1fcc4cfe"
+  },
+  "script": "scripts/qa/fire.mjs"
+}

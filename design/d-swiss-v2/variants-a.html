@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D 系方块进度条 · D1–D3 | 机衡</title>
+<style>
+:root {
+  --paper: #FAF9F6;
+  --white: #FFFFFF;
+  --ink: #141414;
+  --muted: #5C5C5C;
+  --line: #E5E5E5;
+  --red: #E8452B;
+  --night: #0E0E0E;
+  --night-ink: #F2F0EB;
+  --night-line: #2A2A2A;
+  --night-muted: #ADAAA4;
+  --slice-light: #E8EEF0;
+  --slice-dark: #D6DFE4;
+  --surface: var(--white);
+  --text: var(--ink);
+  --rule: var(--line);
+  --subtle: var(--muted);
+  --fill: var(--ink);
+  --empty: var(--line);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; overflow: hidden; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 13px/1.45 "Segoe UI", "Helvetica Neue", "Microsoft YaHei UI", sans-serif;
+}
+h1, h2, h3, p, figure, dl, dd { margin: 0; }
+button { font: inherit; color: inherit; }
+button:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+[hidden] { display: none !important; }
+svg { display: block; }
+.label {
+  font-size: 10px;
+  line-height: 13px;
+  font-weight: 600;
+  letter-spacing: .24em;
+  text-transform: uppercase;
+}
+.num {
+  font-family: "Segoe UI", "Helvetica Neue", "Microsoft YaHei UI", sans-serif;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+}
+.widget {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+}
+.meter {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, var(--count)), var(--cell-w));
+  grid-auto-rows: var(--cell-h);
+  gap: var(--gap);
+  width: max-content;
+  height: max-content;
+}
+.cell {
+  display: block;
+  position: relative;
+  background: var(--empty);
+  border-radius: 0;
+}
+.cell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: var(--fill);
+}
+.cell.on::after { opacity: 1; }
+.cell.hot::after { background: var(--red); }
+.rule {
+  --cell-w: 5px;
+  --cell-h: 12px;
+  --gap: 2px;
+}
+.night {
+  --cell-w: 6px;
+  --cell-h: 14px;
+  --gap: 3px;
+  --surface: var(--night);
+  --text: var(--night-ink);
+  --rule: var(--night-line);
+  --subtle: var(--night-muted);
+  --fill: var(--night-ink);
+  --empty: var(--night-line);
+}
+.ruler {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  min-width: 0;
+  height: 12px;
+  padding-bottom: 3px;
+  color: var(--subtle);
+  font-size: 8px;
+  line-height: 8px;
+}
+.ruler::after {
+  position: absolute;
+  content: "";
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--rule);
+}
+.ruler > span:nth-child(2) { justify-self: center; }
+.ticks { position: absolute; inset: 0; pointer-events: none; }
+.ticks i { position: absolute; top: 7px; bottom: 0; width: 1px; background: var(--rule); }
+.ticks i:first-child { left: 0; }
+.ticks i:last-child { right: 0; }
+.rule .ticks i:nth-child(2) { left: 69px; }
+.rule .ticks i:nth-child(3) { left: 139px; }
+.rule .ticks i:nth-child(4) { left: 209px; }
+.night .ticks i:nth-child(2) { left: 88px; }
+.dock {
+  display: grid;
+  grid-template-columns: 29px 222px;
+  grid-template-rows: 10px repeat(2, var(--cell-h));
+  column-gap: 2px;
+  row-gap: 1px;
+  width: 260px;
+  height: 40px;
+  padding: 0 3px;
+  text-align: left;
+}
+.dock .ruler { grid-column: 2; height: 10px; padding-bottom: 2px; }
+.dock .tag { align-self: center; }
+.dock .tag, .rule-pair .tag { grid-column: 1; }
+.dock .meter { grid-column: 2; }
+.dock.night {
+  grid-template-columns: 31px 141px 29px;
+  grid-template-rows: 7px repeat(2, var(--cell-h));
+  column-gap: 4px;
+  width: 220px;
+  padding: 0 4px;
+}
+.dock.night .ruler { height: 7px; font-size: 7px; line-height: 7px; }
+.dock.night .ticks i { top: 4px; }
+.dock .readout { grid-column: 3; align-self: center; justify-self: end; font-size: 12px; line-height: 1; }
+.rule-pair {
+  display: grid;
+  grid-template-columns: 29px max-content 28px;
+  gap: 4px 3px;
+  align-items: center;
+}
+.rule-pair .ruler, .rule-pair .meter { grid-column: 2; }
+.rule-pair .meter { align-self: start; margin-top: 1px; }
+.rule-pair .readout { grid-column: 3; justify-self: end; font-size: 15px; line-height: 1; }
+.chart { margin-top: 10px; }
+.chart-head, .chart-time {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.chart-head { margin-bottom: 4px; }
+.chart-head .label, .chart-time { color: var(--subtle); }
+.chart-head strong { font-size: 11px; font-weight: 400; }
+.chart svg { width: 100%; height: 34px; }
+.chart-grid { stroke: var(--rule); }
+.chart-trace { fill: none; stroke: var(--text); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart-end { fill: var(--text); }
+.chart-time { margin-top: 2px; font-size: 9px; line-height: 11px; }
+
+.dock.rule, .rule-pair { position: relative; }
+.dock.rule::before, .rule-pair::before {
+  content: "";
+  position: absolute;
+  left: 32px;
+  top: 10px;
+  bottom: 2px;
+  width: 1px;
+  background: var(--rule);
+  pointer-events: none;
+}
+.rule-pair::before { left: 30px; top: 13px; bottom: 0; }
+
+.board {
+  width: 1280px;
+  height: 900px;
+  padding: 0 48px;
+  display: grid;
+  grid-template-rows: 84px 35px repeat(3, 238px) 67px;
+}
+.board-head, .row-head, .board-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.board-head h1 { font-size: 29px; line-height: 1.2; font-weight: 600; }
+.board-head .index { font-size: 25px; }
+.board-head .range { display: grid; gap: 3px; justify-items: end; }
+.board-head .range span:last-child { color: var(--muted); font-size: 11px; }
+.cols { display: grid; grid-template-columns: 320px 320px minmax(0, 1fr); gap: 44px; }
+.col-head {
+  border-top: 1px solid var(--line);
+  align-items: center;
+  color: var(--muted);
+}
+.variant { border-top: 1px solid var(--line); }
+.row-head { height: 31px; }
+.row-head h2 { font-size: 15px; line-height: 21px; font-weight: 600; }
+.row-head .size { color: var(--muted); font-size: 14px; }
+.previews { height: 206px; align-items: center; }
+.slice {
+  width: 320px;
+  height: 110px;
+  padding: 0 17px 13px 0;
+  display: grid;
+  justify-items: end;
+  align-items: end;
+  background: linear-gradient(148deg, var(--slice-light), var(--slice-dark));
+}
+.sample {
+  width: 320px;
+  padding: 14px 15px 15px;
+}
+.sample.column, .sample.mirror { padding-bottom: 16px; }
+.sample-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--rule);
+}
+.sample-header small { color: var(--subtle); font-size: 11px; line-height: 16px; }
+.sample .chart-head strong { line-height: 16px; }
+.focus-pair {
+  display: grid;
+  gap: 14px;
+  width: max-content;
+}
+.focus-pair .meter {
+  --cell-w: calc(var(--detail-w) * 2);
+  --cell-h: calc(var(--detail-h) * 2);
+  --gap: calc(var(--detail-gap) * 2);
+}
+.focus-pair .tagline {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.focus-pair .count { color: var(--muted); font-size: 12px; line-height: 16px; white-space: nowrap; }
+.focus-pair.night { background: var(--night); color: var(--night-ink); padding: 10px 12px; }
+.focus-pair.night .count { color: var(--night-muted); }
+.focus-pair.rule { --detail-w: 5px; --detail-h: 12px; --detail-gap: 2px; }
+.focus-pair.night { --detail-w: 6px; --detail-h: 14px; --detail-gap: 3px; }
+.board-foot { border-top: 1px solid var(--line); gap: 18px; justify-content: flex-start; }
+.board-foot strong { flex-shrink: 0; }
+.board-foot p { color: var(--muted); font-size: 13px; }
+.block { --cell-w: 14px; --cell-h: 14px; --gap: 5px; }
+.block-idle {
+  --cols: 5;
+  display: grid;
+  grid-template-rows: repeat(2, 33px);
+  gap: 5px;
+  width: 132px;
+  height: 76px;
+  padding: 1px;
+}
+.block-idle .pair { display: grid; grid-template-columns: 90px minmax(0, 1fr); height: 33px; align-items: center; }
+.block-idle .readout { display: block; font-size: 44px; letter-spacing: -.145em; line-height: 30px; }
+.block .big-line { display: flex; align-items: center; justify-content: space-between; }
+.block .big-line .readout { font-size: 44px; line-height: 48px; }
+.block .middle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 7px;
+  height: 14px;
+  color: var(--subtle);
+}
+.sample.block { padding-bottom: 16px; }
+.block .middle::after { content: ""; height: 1px; flex: 1; background: var(--rule); }
+.block .middle div:last-child { order: 1; }
+.focus-pair.block { --detail-w: 14px; --detail-h: 14px; --detail-gap: 5px; }
+.column {
+  --cols: 1;
+  --cell-w: 10px;
+  --cell-h: 5px;
+  --gap: 3px;
+}
+.column .meter { align-content: end; }
+.column .cell { grid-row: var(--row); }
+.column-idle {
+  position: relative;
+  --cell-w: 7px;
+  --cell-h: 1px;
+  --gap: 1px;
+  width: 48px;
+  height: 48px;
+  padding: 1px 2px 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+}
+.column-idle .pair { display: grid; justify-items: center; align-content: start; gap: 1px; }
+.column-idle::before {
+  content: "";
+  position: absolute;
+  left: 23px;
+  top: 2px;
+  bottom: 2px;
+  width: 1px;
+  background: var(--rule);
+}
+.column-idle .readout { font-size: 20px; letter-spacing: -.06em; line-height: 20px; }
+.column-pair {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  border-bottom: 1px solid var(--rule);
+}
+.column-pair .pair {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding-left: 34px;
+}
+.column-pair .readout { display: block; font-size: 29px; line-height: 32px; margin-bottom: 3px; }
+.column-pair .pair + .pair { border-left: 1px solid var(--rule); }
+.focus-pair.column {
+  --detail-w: 10px;
+  --detail-h: 5px;
+  --detail-gap: 3px;
+  grid-template-columns: 75px max-content;
+  gap: 28px;
+}
+.focus-pair.column .pair { display: flex; align-items: flex-end; gap: 10px; }
+.focus-pair.column .tagline { display: grid; gap: 1px; margin-bottom: 0; }
+.mirror { --cell-w: 4px; --cell-h: 11px; --gap: 1px; }
+.mirror [data-meter="mem"] { direction: rtl; justify-self: end; }
+.mirror-idle {
+  position: relative;
+  width: 240px;
+  height: 40px;
+  padding: 4px 3px 0;
+  display: grid;
+  grid-template-columns: 115px 1px 116px;
+  grid-template-rows: 13px 11px;
+  row-gap: 4px;
+  align-items: center;
+}
+.mirror-idle .axis { grid-area: 1 / 2 / span 2; width: 1px; align-self: stretch; background: var(--rule); }
+.mirror-idle .mem-tag { grid-area: 1 / 1; padding-right: 6px; text-align: right; }
+.mirror-idle .cpu-tag { grid-area: 1 / 3; padding-left: 6px; }
+.mirror-idle [data-meter="mem"] { grid-area: 2 / 1; margin-right: 2px; }
+.mirror-idle [data-meter="cpu"] { grid-area: 2 / 3; margin-left: 2px; }
+.mirror-idle .readout { font-size: 12px; }
+.mirror-stack {
+  position: relative;
+  display: grid;
+  grid-template-columns: 119px 50px 119px;
+  grid-template-rows: repeat(2, 38px);
+  align-items: center;
+}
+.mirror-stack::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--rule);
+}
+.mirror-stack .readout {
+  position: relative;
+  justify-self: center;
+  padding: 0 2px;
+  background: var(--surface);
+  font-size: 20px;
+}
+.mirror-stack .cpu-value { grid-area: 1 / 2; }
+.mirror-stack .mem-value { grid-area: 2 / 2; }
+.mirror-stack .meter { align-self: start; margin-top: 13px; }
+.mirror-stack [data-meter="cpu"] { grid-area: 1 / 3; }
+.mirror-stack [data-meter="mem"] { grid-area: 2 / 1; }
+.focus-pair.mirror { --detail-w: 4px; --detail-h: 11px; --detail-gap: 1px; gap: 4px; }
+.focus-pair .mirror-zoom {
+  display: grid;
+  grid-template-columns: 198px 1px 198px;
+  gap: 4px;
+}
+.mirror-zoom .axis { width: 1px; background: var(--rule); }
+.matrix { --cols: 8; --cell-w: 6px; --cell-h: 6px; --gap: 4px; }
+.matrix [data-meter="mem"] .cell.on { background: transparent; }
+.matrix [data-meter="mem"] .cell.on::after {
+  background: none;
+  border: var(--outline, 1px) solid var(--fill);
+}
+.matrix [data-meter="mem"] .cell.hot::after { border-color: var(--red); }
+.matrix-idle {
+  width: 120px;
+  height: 80px;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  padding: 0 3px;
+}
+.matrix-idle .pair { display: flex; gap: 5px; align-items: center; }
+.matrix-idle .tagline { display: grid; }
+.matrix-idle .readout { font-size: 13px; line-height: 13px; }
+.matrix-spread { display: grid; grid-template-columns: 1fr 1fr; }
+.matrix-spread .pair { padding: 3px 0 4px; }
+.matrix-spread .pair:nth-child(2) { padding-left: 16px; border-left: 1px solid var(--rule); }
+.matrix-spread .tagline { display: flex; align-items: baseline; gap: 7px; margin-bottom: 7px; }
+.matrix-spread .readout { font-size: 20px; line-height: 23px; }
+.focus-pair.matrix {
+  --detail-w: 6px;
+  --detail-h: 6px;
+  --detail-gap: 4px;
+  --outline: 2px;
+  grid-template-columns: repeat(2, max-content);
+  gap: 20px;
+}
+
+.mirror-stack .cpu-tag { grid-area: 1 / 1; text-align: right; }
+.mirror-stack .mem-tag { grid-area: 2 / 3; }
+</style>
+</head>
+<body>
+<main class="board">
+  <header class="board-head">
+    <h1>D 系方块进度条</h1>
+    <div class="range"><span class="index num">D1–D3</span><span>机衡 · 瑞士纸感</span></div>
+  </header>
+  <div class="cols col-head label"><span>常驻态 1:1</span><span>展开态 1:1 · 指标区</span><span>方块局部 2×</span></div>
+  <section class="variant" data-variant="d1-rule">
+  <header class="row-head"><h2>D1 · 刻度尺</h2><p class="size num">260×40 px</p></header>
+  <div class="cols previews">
+    <figure class="slice" aria-label="320×110 桌面切片"><div class="widget dock rule">
+  <span class="ruler num" aria-hidden="true"><span>0</span><span>50</span><span>100</span><span class="ticks"><i></i><i></i><i></i><i></i><i></i></span></span>
+  <span class="label tag">CPU</span>
+  <span class="meter" data-meter="cpu" style="--count:32" role="meter" aria-label="CPU 使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="34">
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+    <i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+    <i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+  </span>
+  <span class="label tag">MEM</span>
+  <span class="meter" data-meter="mem" style="--count:32" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="77">
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell on"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+  </span>
+</div></figure>
+    <div class="widget sample rule" role="group" aria-label="D1 · 刻度尺展开指标区">
+<header class="sample-header"><span class="label">资源占用</span><small class="num">12.4 / 16.0 GB</small></header>
+<div class="rule-pair">
+  <span class="ruler num" aria-hidden="true"><span>0</span><span>50</span><span>100</span><span class="ticks"><i></i><i></i><i></i><i></i><i></i></span></span>
+  <span class="label tag">CPU</span>
+  <span class="meter" data-meter="cpu" style="--count:32" role="meter" aria-label="CPU 使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="34">
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+    <i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+    <i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+  </span>
+  <span class="num readout" data-reading="cpu">34%</span>
+  <span class="label tag">MEM</span>
+  <span class="meter" data-meter="mem" style="--count:32" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="77">
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell on"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+  </span>
+  <span class="num readout" data-reading="mem">77%</span>
+</div>
+<figure class="chart">
+  <figcaption class="chart-head"><strong>24 小时 CPU</strong><span class="label">24 H</span></figcaption>
+  <svg viewBox="0 0 286 44" preserveAspectRatio="none" role="img" aria-label="24 小时 CPU 使用率示例折线，当前 34%">
+    <path class="chart-grid" d="M0 .5H286 M0 21.5H286 M0 43.5H286 M.5 0V44 M72.5 0V44 M143.5 0V44 M215.5 0V44 M285.5 0V44"/>
+    <polyline class="chart-trace" points="1,30 13,28 23,29 34,24 45,31 56,29 67,23 78,30 90,25 101,34 111,35 123,31 134,36 144,35 156,32 167,35 178,24 188,27 199,19 210,28 221,23 232,28 243,21 254,27 266,24 276,32 285,29"/>
+    <circle class="chart-end" cx="284.5" cy="29" r="1.5"/>
+  </svg>
+  <p class="chart-time num"><span>昨日 14:32</span><span>今日 14:32</span></p>
+</figure>
+</div>
+    <div class="focus-pair rule" role="group" aria-label="D1 · 刻度尺方块放大两倍">
+<div class="pair">
+      <div class="tagline"><span class="label tag">CPU</span><span class="count num">11 / 32 格</span></div><span class="meter" data-meter="cpu" style="--count:32" role="meter" aria-label="CPU 使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="34">
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+    <i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+    <i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+  </span>
+    </div>
+<div class="pair">
+      <div class="tagline"><span class="label tag">MEM</span><span class="count num">25 / 32 格</span></div><span class="meter" data-meter="mem" style="--count:32" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="77">
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell on"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+  </span>
+    </div>
+</div>
+  </div>
+</section>
+  <section class="variant" data-variant="d2-block">
+  <header class="row-head"><h2>D2 · 粗方阵</h2><p class="size num">132×76 px</p></header>
+  <div class="cols previews">
+    <figure class="slice" aria-label="320×110 桌面切片"><div class="widget block block-idle" role="group" aria-label="D2 · 粗方阵常驻态"><div class="pair"><span class="meter" data-meter="cpu" style="--count:10" role="meter" aria-label="CPU 使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="34">
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+    <i class="cell"></i><i class="cell"></i>
+  </span><span title="CPU 34%"><span class="num readout" data-reading="cpu">34</span></span></div>
+<div class="pair"><span class="meter" data-meter="mem" style="--count:10" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="77">
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell"></i><i class="cell"></i>
+  </span><span title="内存 77%"><span class="num readout" data-reading="mem">77</span></span></div></div></figure>
+    <div class="widget sample block" role="group" aria-label="D2 · 粗方阵展开指标区">
+<header class="sample-header"><span class="label">资源占用</span><small class="num">12.4 / 16.0 GB</small></header>
+<div class="big-line"><span class="meter" data-meter="cpu" style="--count:10" role="meter" aria-label="CPU 使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="34">
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+    <i class="cell"></i><i class="cell"></i>
+  </span><span class="num readout" data-reading="cpu">34%</span></div>
+      <div class="middle"><div><span class="label tag">CPU</span></div><div><span class="label tag">MEM</span></div></div>
+      <div class="big-line"><span class="meter" data-meter="mem" style="--count:10" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="77">
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell"></i><i class="cell"></i>
+  </span><span class="num readout" data-reading="mem">77%</span></div>
+</div>
+    <div class="focus-pair block" role="group" aria-label="D2 · 粗方阵方块放大两倍">
+<div class="pair">
+      <div class="tagline"><span class="label tag">CPU</span><span class="count num">3 / 10 格</span></div><span class="meter" data-meter="cpu" style="--count:10" role="meter" aria-label="CPU 使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="34">
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+    <i class="cell"></i><i class="cell"></i>
+  </span>
+    </div>
+<div class="pair">
+      <div class="tagline"><span class="label tag">MEM</span><span class="count num">8 / 10 格</span></div><span class="meter" data-meter="mem" style="--count:10" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="77">
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell"></i><i class="cell"></i>
+  </span>
+    </div>
+</div>
+  </div>
+</section>
+  <section class="variant" data-variant="d3-column">
+  <header class="row-head"><h2>D3 · 竖柱</h2><p class="size num">48×48 px</p></header>
+  <div class="cols previews">
+    <figure class="slice" aria-label="320×110 桌面切片"><div class="widget column column-idle" role="group" aria-label="D3 · 竖柱常驻态"><div class="pair"><span class="meter" data-meter="cpu" style="--count:12" role="meter" aria-label="CPU 使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="34">
+    <i class="cell on" style="--row:12"></i><i class="cell on" style="--row:11"></i><i class="cell on" style="--row:10"></i><i class="cell on" style="--row:9"></i><i class="cell" style="--row:8"></i><i class="cell" style="--row:7"></i><i class="cell" style="--row:6"></i><i class="cell" style="--row:5"></i>
+    <i class="cell" style="--row:4"></i><i class="cell" style="--row:3"></i><i class="cell" style="--row:2"></i><i class="cell" style="--row:1"></i>
+  </span><span class="num readout" data-reading="cpu">34</span></div>
+<div class="pair"><span class="meter" data-meter="mem" style="--count:12" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="77">
+    <i class="cell on" style="--row:12"></i><i class="cell on" style="--row:11"></i><i class="cell on" style="--row:10"></i><i class="cell on" style="--row:9"></i><i class="cell on" style="--row:8"></i><i class="cell on" style="--row:7"></i><i class="cell on" style="--row:6"></i><i class="cell on" style="--row:5"></i>
+    <i class="cell on" style="--row:4"></i><i class="cell" style="--row:3"></i><i class="cell" style="--row:2"></i><i class="cell" style="--row:1"></i>
+  </span><span class="num readout" data-reading="mem">77</span></div></div></figure>
+    <div class="widget sample column" role="group" aria-label="D3 · 竖柱展开指标区">
+<header class="sample-header"><span class="label">资源占用</span><small class="num">12.4 / 16.0 GB</small></header>
+<div class="column-pair"><div class="pair">
+        <span class="meter" data-meter="cpu" style="--count:12" role="meter" aria-label="CPU 使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="34">
+    <i class="cell on" style="--row:12"></i><i class="cell on" style="--row:11"></i><i class="cell on" style="--row:10"></i><i class="cell on" style="--row:9"></i><i class="cell" style="--row:8"></i><i class="cell" style="--row:7"></i><i class="cell" style="--row:6"></i><i class="cell" style="--row:5"></i>
+    <i class="cell" style="--row:4"></i><i class="cell" style="--row:3"></i><i class="cell" style="--row:2"></i><i class="cell" style="--row:1"></i>
+  </span>
+        <div><span class="label tag">CPU</span><span class="num readout" data-reading="cpu">34%</span></div>
+      </div>
+<div class="pair">
+        <span class="meter" data-meter="mem" style="--count:12" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="77">
+    <i class="cell on" style="--row:12"></i><i class="cell on" style="--row:11"></i><i class="cell on" style="--row:10"></i><i class="cell on" style="--row:9"></i><i class="cell on" style="--row:8"></i><i class="cell on" style="--row:7"></i><i class="cell on" style="--row:6"></i><i class="cell on" style="--row:5"></i>
+    <i class="cell on" style="--row:4"></i><i class="cell" style="--row:3"></i><i class="cell" style="--row:2"></i><i class="cell" style="--row:1"></i>
+  </span>
+        <div><span class="label tag">MEM</span><span class="num readout" data-reading="mem">77%</span></div>
+      </div></div>
+</div>
+    <div class="focus-pair column" role="group" aria-label="D3 · 竖柱方块放大两倍">
+<div class="pair">
+      <span class="meter" data-meter="cpu" style="--count:12" role="meter" aria-label="CPU 使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="34">
+    <i class="cell on" style="--row:12"></i><i class="cell on" style="--row:11"></i><i class="cell on" style="--row:10"></i><i class="cell on" style="--row:9"></i><i class="cell" style="--row:8"></i><i class="cell" style="--row:7"></i><i class="cell" style="--row:6"></i><i class="cell" style="--row:5"></i>
+    <i class="cell" style="--row:4"></i><i class="cell" style="--row:3"></i><i class="cell" style="--row:2"></i><i class="cell" style="--row:1"></i>
+  </span><div class="tagline"><span class="label tag">CPU</span><span class="count num">4 / 12 格</span></div>
+    </div>
+<div class="pair">
+      <span class="meter" data-meter="mem" style="--count:12" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="77">
+    <i class="cell on" style="--row:12"></i><i class="cell on" style="--row:11"></i><i class="cell on" style="--row:10"></i><i class="cell on" style="--row:9"></i><i class="cell on" style="--row:8"></i><i class="cell on" style="--row:7"></i><i class="cell on" style="--row:6"></i><i class="cell on" style="--row:5"></i>
+    <i class="cell on" style="--row:4"></i><i class="cell" style="--row:3"></i><i class="cell" style="--row:2"></i><i class="cell" style="--row:1"></i>
+  </span><div class="tagline"><span class="label tag">MEM</span><span class="count num">9 / 12 格</span></div>
+    </div>
+</div>
+  </div>
+</section>
+  <footer class="board-foot"><strong class="label">比较重点</strong><p>密集横尺保留细微变化，大格适合直接数，竖柱用高度换取更窄的常驻位置。</p></footer>
+</main>
+</body>
+</html>

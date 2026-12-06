@@ -1,0 +1,34 @@
+==== memspike ====
+当前进程是否管理员: False
+OS: Microsoft Windows NT 10.0.26300.0
+
+[系统内存 · 优化前] 可用 4.89 GB / 共 13.79 GB → 使用中约 8.9 GB (64%)
+
+[1] 启动子进程并吃掉 512 MB…
+    子进程工作集: 534 MB
+    此时系统: 可用 4.39 GB → 使用中约 9.4 GB
+
+[2] 对子进程调用 EmptyWorkingSet（不请求任何特权）…
+    返回: True   LastError: 0 (-)
+    子进程工作集: 0 MB  → 减少 534 MB
+
+[3] 之后系统账本怎么走（脏页先落 Modified，回写后才变 Available）：
+      时刻   子进程WS   可用内存   使用中
+         0ms        0 MB     4.39 GB     9.4 GB
+       300ms        1 MB     4.39 GB     9.4 GB
+       800ms        1 MB     4.84 GB    8.96 GB
+      1500ms        1 MB     4.85 GB    8.94 GB
+      3000ms        1 MB     4.86 GB    8.94 GB
+
+    相对基线(子进程吃满时) 可用内存变化: +475 MB
+
+[4] 全局命令：NtSetSystemInformation(PurgeLowPriorityStandbyList=5)
+    NTSTATUS: 0xC0000061 STATUS_PRIVILEGE_NOT_HELD(需要管理员)
+
+[5] 结论
+    免提权逐进程 EmptyWorkingSet: 成立
+    免提权全局内存列表命令:      不成立（预期需管理员）
+
+[6] 免提权可用句柄普查（不执行任何操作，只试打开）
+    进程总数 13，可打开 12 (92%)，被拒 1
+    被拒样例: Idle(0)

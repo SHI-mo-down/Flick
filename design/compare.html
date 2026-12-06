@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>机衡 · 四套视觉原型对照</title>
+<style>
+:root {
+  --paper: #F8F7F4;
+  --white: #FFFFFF;
+  --ink: #222220;
+  --muted: #61605B;
+  --rule: #D9D7D0;
+  --rule-strong: #9F9D94;
+  --soft: #EFEEE9;
+  --a: #647080;
+  --b: #116175;
+  --c: #906647;
+  --d: #403C39;
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: var(--paper); font: 13px/1.45 "Segoe UI", "Microsoft YaHei UI", sans-serif; }
+main { max-width: 2260px; padding: 39px 44px 32px; margin: 0 auto; }
+h1, h2, p, figure { margin: 0; }
+header, .matrix-head { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; }
+header { padding-bottom: 19px; border-bottom: 1px solid var(--rule-strong); }
+h1 { font-size: 24px; line-height: 1.2; }
+header p, .matrix-head p { color: var(--muted); }
+.previews { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 16px 0 25px; }
+.preview-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.preview-title svg { color: var(--tone); width: 13px; height: 13px; flex-shrink: 0; }
+.preview-title:hover { text-decoration: underline; }
+.preview-title:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.preview { position: relative; container-type: inline-size; aspect-ratio: 1280 / 900; overflow: hidden; outline: 1px solid var(--rule); background: var(--soft); }
+iframe {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: block;
+  width: 1280px;
+  height: 900px;
+  border: 0;
+  transform: scale(min(calc(100cqi / 1280px), .42));
+  transform-origin: top left;
+  pointer-events: none;
+}
+.matrix-head { margin-bottom: 8px; }
+.matrix-head h2 { font-size: 17px; }
+.matrix-head p { font-size: 11px; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; background: var(--white); border: 1px solid var(--rule); }
+col.metric { width: 123px; }
+th, td { padding: 8px 11px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: middle; }
+th + th, th + td, td + td { border-left: 1px solid var(--rule); }
+thead, tfoot { background: var(--soft); }
+thead th, tbody th, tfoot th { font-weight: 600; font-size: 12px; }
+thead th:nth-child(2) { color: var(--a); }
+thead th:nth-child(3) { color: var(--b); }
+thead th:nth-child(4) { color: var(--c); }
+thead th:nth-child(5) { color: var(--d); }
+tbody td { color: var(--muted); font-size: 12px; }
+.score {
+  display: block;
+  font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--ink);
+  margin-bottom: 3px;
+}
+.score span { font-size: 10px; font-weight: 400; color: var(--muted); }
+tfoot td { font-size: 12px; }
+@media (max-width: 900px) {
+  main { padding-inline: 20px; }
+  col.metric { width: 95px; }
+  th, td { padding-inline: 7px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>机衡 · 四套视觉原型对照</h1>
+    <p>统一样本数据 · 点击风格名查看 1280×900 原型</p>
+  </header>
+  <section class="previews" aria-label="四套原型">
+    <figure style="--tone:var(--a)">
+      <figcaption><a class="preview-title" href="mockups/a-fluent.html">A · 原生 Fluent<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 13 13 3M5 3h8v8"/></svg></a></figcaption>
+      <div class="preview"><iframe src="mockups/a-fluent.html" title="原生 Fluent 缩略预览" tabindex="-1" aria-hidden="true"></iframe></div>
+    </figure>
+    <figure style="--tone:var(--b)">
+      <figcaption><a class="preview-title" href="mockups/b-hud.html">B · 暗黑 HUD<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 13 13 3M5 3h8v8"/></svg></a></figcaption>
+      <div class="preview"><iframe src="mockups/b-hud.html" title="暗黑 HUD 缩略预览" tabindex="-1" aria-hidden="true"></iframe></div>
+    </figure>
+    <figure style="--tone:var(--c)">
+      <figcaption><a class="preview-title" href="mockups/c-capsule.html">C · 暖奶油胶囊<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 13 13 3M5 3h8v8"/></svg></a></figcaption>
+      <div class="preview"><iframe src="mockups/c-capsule.html" title="暖奶油胶囊缩略预览" tabindex="-1" aria-hidden="true"></iframe></div>
+    </figure>
+    <figure style="--tone:var(--d)">
+      <figcaption><a class="preview-title" href="mockups/d-swiss.html">D · 瑞士纸感<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 13 13 3M5 3h8v8"/></svg></a></figcaption>
+      <div class="preview"><iframe src="mockups/d-swiss.html" title="瑞士纸感缩略预览" tabindex="-1" aria-hidden="true"></iframe></div>
+    </figure>
+  </section>
+  <section aria-labelledby="evaluation">
+    <div class="matrix-head">
+      <h2 id="evaluation">选型评估</h2>
+      <p>1–5 分为设计判断，5 分最有利。实现成本为 5 分表示最容易实现。</p>
+    </div>
+    <table>
+      <colgroup><col class="metric"><col span="4"></colgroup>
+      <thead>
+        <tr><th scope="col">维度</th><th scope="col">A · 原生 Fluent</th><th scope="col">B · 暗黑 HUD</th><th scope="col">C · 暖奶油胶囊</th><th scope="col">D · 瑞士纸感</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">系统一致性</th>
+          <td><strong class="score">5 <span>/ 5</span></strong>控件尺度与 Win11 系统面板相近。</td>
+          <td><strong class="score">2 <span>/ 5</span></strong>切角和扫描纹理更像游戏仪表。</td>
+          <td><strong class="score">3 <span>/ 5</span></strong>胶囊有桌面小组件的熟悉感，配色自成一套。</td>
+          <td><strong class="score">3 <span>/ 5</span></strong>系统字体熟悉，纸面网格更像独立工具。</td>
+        </tr>
+        <tr>
+          <th scope="row">专业可信度</th>
+          <td><strong class="score">5 <span>/ 5</span></strong>数值、动作和清理分项都容易找到。</td>
+          <td><strong class="score">4 <span>/ 5</span></strong>电平与时间戳有读表感，命令缩写需要熟悉。</td>
+          <td><strong class="score">4 <span>/ 5</span></strong>清理明细齐全，轻松口吻削弱了一点系统感。</td>
+          <td><strong class="score">5 <span>/ 5</span></strong>读数、轨迹和释放明细各有固定位置。</td>
+        </tr>
+        <tr>
+          <th scope="row">个性记忆点</th>
+          <td><strong class="score">3 <span>/ 5</span></strong>同尺寸深浅主题自然融入桌面。</td>
+          <td><strong class="score">5 <span>/ 5</span></strong>青色电平和切角在余光里也容易认出。</td>
+          <td><strong class="score">5 <span>/ 5</span></strong>小脸与圆环让压力状态有了可辨识的表情。</td>
+          <td><strong class="score">4 <span>/ 5</span></strong>细竖线和轻字重数字形成清晰轮廓。</td>
+        </tr>
+        <tr>
+          <th scope="row">长时间不烦</th>
+          <td><strong class="score">5 <span>/ 5</span></strong>待机只显示压力和百分比，强调蓝留在面板里。</td>
+          <td><strong class="score">2 <span>/ 5</span></strong>发亮的电平和扫描循环容易反复吸引注意。</td>
+          <td><strong class="score">4 <span>/ 5</span></strong>厚实轮廓容易看见，弹性只在入场出现。</td>
+          <td><strong class="score">5 <span>/ 5</span></strong>中性常驻条很薄，入场只有短暂淡入。</td>
+        </tr>
+        <tr>
+          <th scope="row">实现成本</th>
+          <td><strong class="score">3 <span>/ 5</span></strong>基础控件简单，DWM 材质需要版本与主题回退。</td>
+          <td><strong class="score">3 <span>/ 5</span></strong>电平简单，切角、扫描纹理和 DPI 要调试。</td>
+          <td><strong class="score">3 <span>/ 5</span></strong>需要自绘圆环，叠影和回弹也要调校。</td>
+          <td><strong class="score">5 <span>/ 5</span></strong>常规网格、线和文本即可复现主体。</td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr><th scope="row">v1 推荐</th><td colspan="4"><strong>A · 原生 Fluent。</strong> 常驻态读数直接，两段展开面板解释了清理与剪贴板，整体接近用户已经熟悉的 Win11 控件。</td></tr>
+      </tfoot>
+    </table>
+  </section>
+</main>
+</body>
+</html>

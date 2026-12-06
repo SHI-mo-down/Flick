@@ -1,0 +1,56 @@
+{
+  "task_id": "claude-rail-v3",
+  "fired_at": "2026-12-06T11:47:55.106Z",
+  "checks": 25,
+  "probes": [
+    "design/claude-rail/rail-a.html",
+    "design/claude-rail/rail-b.html",
+    "design/claude-rail/desktop.html",
+    "design/claude-rail/interactive.html"
+  ],
+  "artifacts": [
+    {
+      "html": "design/claude-rail/rail-a.html",
+      "png": "assets/shots/c-rail-a.png",
+      "viewport": [
+        1280,
+        900
+      ],
+      "dsf": 2
+    },
+    {
+      "html": "design/claude-rail/rail-b.html",
+      "png": "assets/shots/c-rail-b.png",
+      "viewport": [
+        1280,
+        900
+      ],
+      "dsf": 2
+    },
+    {
+      "html": "design/claude-rail/desktop.html",
+      "png": "assets/shots/c-desktop.png",
+      "viewport": [
+        1920,
+        1080
+      ],
+      "dsf": 1
+    },
+    {
+      "html": "design/claude-rail/interactive.html",
+      "png": "assets/shots/c-interactive.png",
+      "viewport": [
+        1280,
+        900
+      ],
+      "dsf": 2
+    }
+  ],
+  "screenshots_sha256": {
+    "V1-V3 竖轨": "97ea4b0085a7a852eae5a2f38530177d85678ac2b51f0e081fec110a7f6a22d8",
+    "V4-V6 竖轨": "d64b04d62b96c1dbaa3c0b6adfced857ef76c401ed87b4421fc3f84a21324db4",
+    "真实桌面 1:1": "e30a66cee7a346e27625a3c649f06ec863e40ef4c4a221148fcb176bcf572165",
+    "可交互流程": "5d2e422ad91a21c767428ac2b70b1bd088eb240609280b0de38e5feb9aa1ba1f"
+  },
+  "script": "scripts/qa/fire.mjs"
+}

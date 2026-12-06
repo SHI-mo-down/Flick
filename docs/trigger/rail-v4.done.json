@@ -1,0 +1,56 @@
+{
+  "task_id": "rail-v4",
+  "fired_at": "2026-12-06T12:38:32.578Z",
+  "checks": 31,
+  "probes": [
+    "design/rail-v4/rail-a.html",
+    "design/rail-v4/rail-b.html",
+    "design/rail-v4/desktop.html",
+    "design/rail-v4/interactive.html"
+  ],
+  "artifacts": [
+    {
+      "html": "design/rail-v4/rail-a.html",
+      "png": "assets/shots/r-rail-a.png",
+      "viewport": [
+        1280,
+        900
+      ],
+      "dsf": 2
+    },
+    {
+      "html": "design/rail-v4/rail-b.html",
+      "png": "assets/shots/r-rail-b.png",
+      "viewport": [
+        1280,
+        900
+      ],
+      "dsf": 2
+    },
+    {
+      "html": "design/rail-v4/desktop.html",
+      "png": "assets/shots/r-desktop.png",
+      "viewport": [
+        1920,
+        1080
+      ],
+      "dsf": 1
+    },
+    {
+      "html": "design/rail-v4/interactive.html",
+      "png": "assets/shots/r-interactive.png",
+      "viewport": [
+        1280,
+        900
+      ],
+      "dsf": 2
+    }
+  ],
+  "screenshots_sha256": {
+    "V1-V3 极简竖轨": "c12ca7fef6594c634c8b89e27cf168601252352046bd188434aa43d1d243f917",
+    "V4-V6 极简竖轨": "6e15397475e311fc618da1386483151e2719b08188748fe26ae5bcdac28a1d5c",
+    "真实桌面 1:1": "2518209d47ed356c8b29d3c7a73ded3d143d541c3f5fb6b0e408518ced5df19f",
+    "可交互流程": "bdeaed41e7f9c11e4f245ed968b6ed0027da2112415ef258b59fbdf9e6d43c93"
+  },
+  "script": "scripts/qa/fire.mjs"
+}

@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>极简竖轨 v4 · V1–V3</title>
+<style>
+:root {
+  --paper: #FAF9F5;
+  --surface: #FFFFFF;
+  --sunken: #F0EEE6;
+  --ink: #1F1E1D;
+  --muted: #6E6B64;
+  --line: #E8E3D9;
+  --accent: #D97757;
+  --danger: #B23A2E;
+  --accent-soft: #F3E2D9;
+  --wall-light: #F5F1E8;
+  --wall-dark: #EDE7DA;
+  --rail-shadow: 0 3px 12px rgba(56, 43, 33, .13);
+  --font: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  /* Rounded sRGB equivalents of the Oklab steps, from bottom to top. */
+  --fill-6-2: #D16B4F;
+  --fill-6-3: #CA5F46;
+  --fill-6-4: #C2533E;
+  --fill-6-5: #BA4736;
+  --fill-8-2: #D46F51;
+  --fill-8-3: #CE664B;
+  --fill-8-4: #C95E45;
+  --fill-8-5: #C3553F;
+  --fill-8-6: #BD4C3A;
+  --fill-8-7: #B84334;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; overflow: hidden; }
+body { background: var(--paper); color: var(--ink); font: 14px/1.45 var(--font); }
+h1, h2, p, figure { margin: 0; }
+.wallpaper {
+  position: relative;
+  background: var(--sample-background, linear-gradient(135deg, var(--wall-light), var(--wall-dark)));
+}
+.rail {
+  position: absolute;
+  inset-block: 0;
+  right: 20px;
+  margin-block: auto;
+  width: var(--rail-width, 50px);
+  height: max-content;
+  padding-inline: 4px;
+  border-radius: 11px;
+  background: var(--rail-surface, var(--surface));
+  color: var(--rail-ink, var(--ink));
+  box-shadow: var(--rail-shadow);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.clip-count {
+  display: grid;
+  height: 22px;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.metric {
+  padding-block: 4px 2px;
+  border-top: 1px solid var(--rail-line, var(--line));
+}
+.meter {
+  display: grid;
+  grid-auto-rows: var(--cell-height, 7px);
+  gap: var(--cell-gap, 3px);
+}
+.meter[data-segments="6"] {
+  --step: 20%;
+  --shade-2: var(--fill-6-2);
+  --shade-3: var(--fill-6-3);
+  --shade-4: var(--fill-6-4);
+  --shade-5: var(--fill-6-5);
+}
+.meter[data-segments="8"] {
+  --step: 14.2857142857%;
+  --shade-2: var(--fill-8-2);
+  --shade-3: var(--fill-8-3);
+  --shade-4: var(--fill-8-4);
+  --shade-5: var(--fill-8-5);
+  --shade-6: var(--fill-8-6);
+  --shade-7: var(--fill-8-7);
+}
+.cell {
+  position: relative;
+  border-radius: var(--cell-radius, 2px);
+  background: var(--empty, var(--sunken));
+}
+.cell:nth-last-child(2) { --fill: var(--shade-2); --level: 1; }
+.cell:nth-last-child(3) { --fill: var(--shade-3); --level: 2; }
+.cell:nth-last-child(4) { --fill: var(--shade-4); --level: 3; }
+.cell:nth-last-child(5) { --fill: var(--shade-5); --level: 4; }
+.cell:nth-last-child(6) { --fill: var(--shade-6); --level: 5; }
+.cell:nth-last-child(7) { --fill: var(--shade-7); --level: 6; }
+.cell:first-child { --fill: var(--danger); }
+.cell:last-child { --fill: var(--accent); }
+.cell::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--fill);
+  opacity: 0;
+  content: "";
+}
+@supports (color: color-mix(in oklab, red, white)) {
+  .cell:not(:first-child, :last-child)::after {
+    background: color-mix(in oklab, var(--accent), var(--danger) calc(var(--level) * var(--step)));
+  }
+}
+.cell.on::after { opacity: 1; }
+.metric-label {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 4px;
+  margin-top: 3px;
+  color: var(--rail-muted, var(--muted));
+  font-size: 9px;
+  line-height: 11px;
+}
+.reading { color: var(--rail-ink, var(--ink)); font-size: 9px; font-weight: 600; }
+.action-slot {
+  padding-block: 3px 4px;
+  border-top: 1px solid var(--rail-line, var(--line));
+}
+.clean {
+  display: grid;
+  width: calc(100% + 4px);
+  margin-inline: -2px;
+  height: 28px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: var(--button-background, var(--accent-soft));
+  color: var(--button-ink, var(--danger));
+  font: 600 8.5px/11px var(--font);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.clean:not([aria-disabled="true"]):hover {
+  background: var(--accent);
+  color: var(--surface);
+}
+.clean:focus-visible { outline: 1px solid var(--danger); outline-offset: 1px; }
+:root {
+  --night-base: #262624;
+  --night-card: #1F1E1D;
+  --night-ink: #F0EEE6;
+  --night-empty: #3A3936;
+}
+.board {
+  display: grid;
+  grid-template-rows: 66px repeat(3, 268px) 30px;
+  width: 1280px;
+  height: 900px;
+  padding-inline: 42px;
+}
+.board-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  align-self: center;
+}
+.board-head h1 { font-size: 28px; font-weight: 650; letter-spacing: -.025em; }
+.board-head p, .board-foot { color: var(--muted); font-size: 12px; }
+.board-foot {
+  display: flex;
+  align-items: center;
+  box-shadow: inset 0 1px var(--line);
+}
+.study {
+  position: relative;
+  display: grid;
+  grid-template-columns: 260px 260px 222px minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+  box-shadow: inset 0 1px var(--line);
+}
+.study h2, .dimensions { position: absolute; top: 10px; }
+.study h2 { left: 0; font-size: 15px; font-weight: 650; }
+.dimensions {
+  right: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.sample {
+  width: 260px;
+  height: 200px;
+  border-radius: 8px;
+}
+.sample-caption {
+  position: absolute;
+  top: 14px;
+  left: 15px;
+  color: var(--rail-ink, var(--ink));
+  font-size: 12px;
+  font-weight: 600;
+}
+.sample-caption span {
+  display: block;
+  margin-top: 3px;
+  color: var(--rail-muted, var(--muted));
+  font-size: 10px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.detail { position: relative; height: 100%; }
+.detail-title {
+  position: absolute;
+  top: 13px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.detail-meters {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 100%;
+}
+.detail .meter {
+  --cell-height: 14px;
+  --cell-gap: 6px;
+  --cell-radius: 4px;
+  width: calc((var(--rail-width, 50px) - 8px) * 2);
+}
+.detail figcaption {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.note {
+  padding-left: 15px;
+  border-left: 1px solid var(--line);
+}
+.note strong { font-size: 14px; font-weight: 600; }
+.note p + p { margin-top: 4px; color: var(--muted); font-size: 12px; }
+.counted { --rail-width: 58px; }
+.night {
+  --sample-background: var(--night-base);
+  --rail-surface: var(--night-card);
+  --rail-ink: var(--night-ink);
+  --rail-muted: var(--night-ink);
+  --empty: var(--night-empty);
+  --rail-line: var(--night-empty);
+}
+.solid {
+  --button-background: var(--accent);
+  --button-ink: var(--surface);
+}
+.solid .clean:hover { box-shadow: inset 0 0 0 1px var(--danger); }
+</style>
+</head>
+<body>
+<main class="board">
+  <header class="board-head">
+    <h1>极简竖轨 v4</h1>
+    <p>V1–V3 / 格数与读数</p>
+  </header>
+  <section class="study" data-variant="v1-six" aria-labelledby="v1">
+    <h2 id="v1">V1 · 6 格</h2>
+    <p class="dimensions">50 × 214 px</p>
+    <figure class="sample wallpaper">
+      <figcaption class="sample-caption">常驻 1:1<span>CPU 34% / 内存 77%</span></figcaption>
+      <div class="rail" role="group" aria-label="常驻资源轨">
+        <p class="clip-count" data-clip-count>21 字符</p>
+        <div class="metric">
+          <div class="meter" data-meter="cpu" data-axis="vertical" data-segments="6" role="meter" aria-label="CPU使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="34">
+            <span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span>
+            <span class="cell" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+          </div>
+          <p class="metric-label">CPU</p>
+        </div>
+        <div class="metric">
+          <div class="meter" data-meter="mem" data-axis="vertical" data-segments="6" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="77">
+            <span class="cell" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+            <span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+          </div>
+          <p class="metric-label">内存</p>
+        </div>
+        <div class="action-slot">
+          <button class="clean" type="button" data-action="clean">FLICK</button>
+        </div>
+      </div>
+    </figure>
+    <figure class="sample wallpaper">
+      <figcaption class="sample-caption">高压 1:1<span>CPU 58% / 内存 92%</span></figcaption>
+      <div class="rail" role="group" aria-label="常驻资源轨">
+        <p class="clip-count" data-clip-count>21 字符</p>
+        <div class="metric">
+          <div class="meter" data-meter="cpu" data-axis="vertical" data-segments="6" role="meter" aria-label="CPU使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="58">
+            <span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span>
+            <span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+          </div>
+          <p class="metric-label">CPU</p>
+        </div>
+        <div class="metric">
+          <div class="meter" data-meter="mem" data-axis="vertical" data-segments="6" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="92">
+            <span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+            <span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+          </div>
+          <p class="metric-label">内存</p>
+        </div>
+        <div class="action-slot">
+          <button class="clean" type="button" data-action="clean">FLICK</button>
+        </div>
+      </div>
+    </figure>
+    <div class="detail">
+      <p class="detail-title">局部 2×</p>
+      <div class="detail-meters">
+        <figure>
+          <div class="meter" data-meter="cpu" data-axis="vertical" data-segments="6" role="meter" aria-label="CPU使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="58">
+            <span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span>
+            <span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+          </div>
+          <figcaption><span>CPU</span><span>58%</span></figcaption>
+        </figure>
+        <figure>
+          <div class="meter" data-meter="mem" data-axis="vertical" data-segments="6" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="92">
+            <span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+            <span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+          </div>
+          <figcaption><span>内存</span><span>92%</span></figcaption>
+        </figure>
+      </div>
+    </div>
+    <div class="note">
+      <p><strong>常驻最轻的一根轨</strong></p>
+      <p>6 格，留给余光估读。</p>
+    </div>
+  </section>
+  <section class="study" data-variant="v2-eight" aria-labelledby="v2">
+    <h2 id="v2">V2 · 8 格</h2>
+    <p class="dimensions">50 × 254 px</p>
+    <figure class="sample wallpaper">
+      <figcaption class="sample-caption">常驻 1:1<span>CPU 34% / 内存 77%</span></figcaption>
+      <div class="rail" role="group" aria-label="常驻资源轨">
+        <p class="clip-count" data-clip-count>21 字符</p>
+        <div class="metric">
+          <div class="meter" data-meter="cpu" data-axis="vertical" data-segments="8" role="meter" aria-label="CPU使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="34">
+            <span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span>
+            <span class="cell" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+          </div>
+          <p class="metric-label">CPU</p>
+        </div>
+        <div class="metric">
+          <div class="meter" data-meter="mem" data-axis="vertical" data-segments="8" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="77">
+            <span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+            <span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+          </div>
+          <p class="metric-label">内存</p>
+        </div>
+        <div class="action-slot">
+          <button class="clean" type="button" data-action="clean">FLICK</button>
+        </div>
+      </div>
+    </figure>
+    <figure class="sample wallpaper">
+      <figcaption class="sample-caption">高压 1:1<span>CPU 58% / 内存 92%</span></figcaption>
+      <div class="rail" role="group" aria-label="常驻资源轨">
+        <p class="clip-count" data-clip-count>21 字符</p>
+        <div class="metric">
+          <div class="meter" data-meter="cpu" data-axis="vertical" data-segments="8" role="meter" aria-label="CPU使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="58">
+            <span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+            <span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+          </div>
+          <p class="metric-label">CPU</p>
+        </div>
+        <div class="metric">
+          <div class="meter" data-meter="mem" data-axis="vertical" data-segments="8" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="92">
+            <span class="cell" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+            <span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+          </div>
+          <p class="metric-label">内存</p>
+        </div>
+        <div class="action-slot">
+          <button class="clean" type="button" data-action="clean">FLICK</button>
+        </div>
+      </div>
+    </figure>
+    <div class="detail">
+      <p class="detail-title">局部 2×</p>
+      <div class="detail-meters">
+        <figure>
+          <div class="meter" data-meter="cpu" data-axis="vertical" data-segments="8" role="meter" aria-label="CPU使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="58">
+            <span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+            <span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+          </div>
+          <figcaption><span>CPU</span><span>58%</span></figcaption>
+        </figure>
+        <figure>
+          <div class="meter" data-meter="mem" data-axis="vertical" data-segments="8" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="92">
+            <span class="cell" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+            <span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+          </div>
+          <figcaption><span>内存</span><span>92%</span></figcaption>
+        </figure>
+      </div>
+    </div>
+    <div class="note">
+      <p><strong>同宽下，多两格刻度</strong></p>
+      <p>8 格，单次跳变更细。</p>
+    </div>
+  </section>
+  <section class="study counted" data-variant="v3-counted" aria-labelledby="v3">
+    <h2 id="v3">V3 · 6 格</h2>
+    <p class="dimensions">58 × 214 px</p>
+    <figure class="sample wallpaper">
+      <figcaption class="sample-caption">常驻 1:1<span>CPU 34% / 内存 77%</span></figcaption>
+      <div class="rail" role="group" aria-label="常驻资源轨">
+        <p class="clip-count" data-clip-count>21 字符</p>
+        <div class="metric">
+          <div class="meter" data-meter="cpu" data-axis="vertical" data-segments="6" role="meter" aria-label="CPU使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="34">
+            <span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span>
+            <span class="cell" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+          </div>
+          <p class="metric-label">CPU <span class="reading">34%</span></p>
+        </div>
+        <div class="metric">
+          <div class="meter" data-meter="mem" data-axis="vertical" data-segments="6" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="77">
+            <span class="cell" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+            <span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+          </div>
+          <p class="metric-label">内存 <span class="reading">77%</span></p>
+        </div>
+        <div class="action-slot">
+          <button class="clean" type="button" data-action="clean">FLICK</button>
+        </div>
+      </div>
+    </figure>
+    <figure class="sample wallpaper">
+      <figcaption class="sample-caption">高压 1:1<span>CPU 58% / 内存 92%</span></figcaption>
+      <div class="rail" role="group" aria-label="常驻资源轨">
+        <p class="clip-count" data-clip-count>21 字符</p>
+        <div class="metric">
+          <div class="meter" data-meter="cpu" data-axis="vertical" data-segments="6" role="meter" aria-label="CPU使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="58">
+            <span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span>
+            <span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+          </div>
+          <p class="metric-label">CPU <span class="reading">58%</span></p>
+        </div>
+        <div class="metric">
+          <div class="meter" data-meter="mem" data-axis="vertical" data-segments="6" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="92">
+            <span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+            <span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+          </div>
+          <p class="metric-label">内存 <span class="reading">92%</span></p>
+        </div>
+        <div class="action-slot">
+          <button class="clean" type="button" data-action="clean">FLICK</button>
+        </div>
+      </div>
+    </figure>
+    <div class="detail">
+      <p class="detail-title">局部 2×</p>
+      <div class="detail-meters">
+        <figure>
+          <div class="meter" data-meter="cpu" data-axis="vertical" data-segments="6" role="meter" aria-label="CPU使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="58">
+            <span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span>
+            <span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+          </div>
+          <figcaption><span>CPU</span><span>58%</span></figcaption>
+        </figure>
+        <figure>
+          <div class="meter" data-meter="mem" data-axis="vertical" data-segments="6" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="92">
+            <span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+            <span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+          </div>
+          <figcaption><span>内存</span><span>92%</span></figcaption>
+        </figure>
+      </div>
+    </div>
+    <div class="note">
+      <p><strong>保留六格，添上精确读数</strong></p>
+      <p>6 格，读数与标签并排。</p>
+    </div>
+  </section>
+  <footer class="board-foot">占用越高，亮格越靠近顶部深红。每一格的颜色由它的位置决定。</footer>
+</main>
+</body>
+</html>

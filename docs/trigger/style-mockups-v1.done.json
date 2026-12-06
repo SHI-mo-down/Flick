@@ -1,0 +1,57 @@
+{
+  "task_id": "style-mockups-v1",
+  "fired_at": "2026-12-06T10:25:00.608Z",
+  "checks": 18,
+  "probes": [
+    "design/mockups/a-fluent.html",
+    "design/mockups/b-hud.html",
+    "design/mockups/c-capsule.html",
+    "design/mockups/d-swiss.html",
+    "design/compare.html"
+  ],
+  "artifacts": [
+    {
+      "html": "design/mockups/a-fluent.html",
+      "png": "assets/shots/a-fluent.png",
+      "viewport": [
+        1280,
+        900
+      ],
+      "dsf": 2
+    },
+    {
+      "html": "design/mockups/b-hud.html",
+      "png": "assets/shots/b-hud.png",
+      "viewport": [
+        1280,
+        900
+      ],
+      "dsf": 2
+    },
+    {
+      "html": "design/mockups/c-capsule.html",
+      "png": "assets/shots/c-capsule.png",
+      "viewport": [
+        1280,
+        900
+      ],
+      "dsf": 2
+    },
+    {
+      "html": "design/mockups/d-swiss.html",
+      "png": "assets/shots/d-swiss.png",
+      "viewport": [
+        1280,
+        900
+      ],
+      "dsf": 2
+    }
+  ],
+  "screenshots_sha256": {
+    "A 原生 Fluent": "48220975227385ff0142954409e036fe6473f60671917b9798f51928aff680c5",
+    "B 暗黑 HUD": "15bc60fd15e6fbfbad4ec5f01801a3a9cf056261e45caf7f29bb98fd6da4e8c2",
+    "C 暖奶油胶囊": "da6a19c5063a3595534ab257ef3abd88011d2c7ad652aa844da41d28d64822f7",
+    "D 瑞士纸感": "3b64b47321ce7754fbb4b10809a10b063780c3e07ca8eb01a5fafb0da599da1f"
+  },
+  "script": "scripts/qa/fire.mjs"
+}

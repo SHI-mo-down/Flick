@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>命名试穿</title>
+<style>
+  :root {
+    --paper:#FAF9F5; --surface:#FFFFFF; --sunken:#F0EEE6; --ink:#1F1E1D;
+    --muted:#6E6B64; --line:#E8E3D9; --accent:#D97757; --accent-soft:#F3E2D9; --danger:#B23A2E;
+    --font:"Segoe UI","Microsoft YaHei UI",sans-serif;
+  }
+  * { box-sizing:border-box; margin:0; }
+  body {
+    width:1280px; height:900px; overflow:hidden; background:var(--paper);
+    color:var(--ink); font-family:var(--font); padding:30px 28px;
+    -webkit-font-smoothing:antialiased;
+  }
+  header { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:18px; }
+  h1 { font-size:21px; font-weight:600; letter-spacing:-.01em; }
+  header p { color:var(--muted); font-size:11.5px; }
+
+  .row { display:flex; gap:14px; }
+  .col { width:190px; }
+  .name { font-size:15px; font-weight:600; letter-spacing:.02em; }
+  .cname { font-size:11.5px; color:var(--accent); font-weight:600; margin-top:1px; }
+  .desc { font-size:10.5px; line-height:15px; color:var(--muted); margin-top:6px; height:62px; }
+
+  .slice {
+    display:grid; place-items:center; width:74px; height:256px; margin-top:6px;
+    background:linear-gradient(140deg,#F7F3EA,#EDE7DA); border-radius:10px;
+  }
+  .verdict { margin-top:8px; font-size:10.5px; line-height:15px; height:32px; }
+  .verdict b { color:var(--accent); }
+
+  /* ---- 竖轨本体 ---- */
+  .rail {
+    width:50px; padding-inline:4px; border-radius:11px; background:var(--surface);
+    box-shadow:0 4px 16px rgba(60,50,40,.10), 0 1px 3px rgba(60,50,40,.06);
+    text-align:center; font-variant-numeric:tabular-nums;
+  }
+  .clip { height:22px; display:grid; place-items:center; font-size:10px; font-weight:600; }
+  .metric { padding-block:3px 1px; border-top:1px solid var(--line); }
+  .meter { display:grid; grid-auto-rows:7px; gap:3px; }
+  .cell { border-radius:2px; background:var(--sunken); }
+  .cell.on { background:var(--accent); }
+  .cell.on.s2 { background:#D16B4F; } .cell.on.s3 { background:#CA5F46; }
+  .cell.on.s4 { background:#C2533E; } .cell.on.s5 { background:#BA4736; }
+  .label { height:13px; font-size:9px; color:var(--muted); line-height:13px; }
+  .slot { padding-block:3px 4px; border-top:1px solid var(--line); }
+  .btn {
+    width:calc(100% + 4px); margin-inline:-2px; height:28px; border:0; border-radius:8px;
+    background:var(--accent-soft); color:var(--danger);
+    font:600 8.5px/11px var(--font); letter-spacing:.06em;
+  }
+
+  /* ---- 3× 按钮放大行 ---- */
+  .rule { height:1px; background:var(--line); margin:16px 0 12px; }
+  .h2 { font-size:12px; font-weight:600; margin-bottom:10px; }
+  .h2 span { color:var(--muted); font-weight:400; margin-left:8px; }
+  .zoom { width:126px; height:84px; overflow:hidden; border-radius:8px; background:var(--surface);
+          box-shadow:0 3px 10px rgba(60,50,40,.08); }
+  .zoom .btn { transform:scale(3); transform-origin:0 0; width:42px; height:28px; border-radius:9px;
+               font-size:8.5px; letter-spacing:.06em; display:grid; place-items:center; }
+  .w { font-size:10px; color:var(--muted); margin-top:6px; }
+  .w b { color:var(--ink); font-weight:600; }
+
+  /* ---- 冲突表 ---- */
+  table { width:100%; border-collapse:collapse; font-size:10.5px; }
+  th, td { text-align:left; padding:5px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:500; font-size:10px; letter-spacing:.04em; }
+  td.mono { font-weight:600; width:86px; }
+  .hit { color:var(--danger); }
+  .no { color:var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>命名试穿</h1>
+  <p>竖轨 50×214px　按钮 42×28px　全部 1:1 真实像素</p>
+</header>
+
+<div class="row">
+  <!-- 0 -->
+  <div class="col">
+    <div class="name">CLIK</div>
+    <div class="cname">原案 · just clik</div>
+    <div class="desc">读音轻快，但 clik 是拼错的 click。搜索、商标、陌生人第一次看到，都会当成笔误。</div>
+    <div class="slice"><div class="rail">
+      <div class="clip">21 字符</div>
+      <div class="metric"><div class="meter"><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell on s2"></i><i class="cell on"></i></div></div>
+      <div class="label">CPU</div>
+      <div class="metric"><div class="meter"><i class="cell"></i><i class="cell on s5"></i><i class="cell on s4"></i><i class="cell on s3"></i><i class="cell on s2"></i><i class="cell on"></i></div></div>
+      <div class="label">内存</div>
+      <div class="slot"><button class="btn" type="button">CLIK</button></div>
+    </div></div>
+    <div class="verdict">能用，但名字自带一个错误。</div>
+  </div>
+
+  <!-- 1 -->
+  <div class="col">
+    <div class="name">FLICK</div>
+    <div class="cname">拂</div>
+    <div class="desc">读音几乎和 clik 一样，但 flick 是正确拼写，意思是用指尖轻轻一弹。比 click 多一层动作感。</div>
+    <div class="slice"><div class="rail">
+      <div class="clip">21 字符</div>
+      <div class="metric"><div class="meter"><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell on s2"></i><i class="cell on"></i></div></div>
+      <div class="label">CPU</div>
+      <div class="metric"><div class="meter"><i class="cell"></i><i class="cell on s5"></i><i class="cell on s4"></i><i class="cell on s3"></i><i class="cell on s2"></i><i class="cell on"></i></div></div>
+      <div class="label">内存</div>
+      <div class="slot"><button class="btn" type="button">FLICK</button></div>
+    </div></div>
+    <div class="verdict">对 just clik 最好的继承。<b>推荐</b></div>
+  </div>
+
+  <!-- 2 -->
+  <div class="col">
+    <div class="name">TALLY</div>
+    <div class="cname">刻痕</div>
+    <div class="desc">tally mark 就是一竖一竖的计数刻痕，正是这条轨上的方块。名字和形态是同一件事。</div>
+    <div class="slice"><div class="rail">
+      <div class="clip">21 字符</div>
+      <div class="metric"><div class="meter"><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell on s2"></i><i class="cell on"></i></div></div>
+      <div class="label">CPU</div>
+      <div class="metric"><div class="meter"><i class="cell"></i><i class="cell on s5"></i><i class="cell on s4"></i><i class="cell on s3"></i><i class="cell on s2"></i><i class="cell on"></i></div></div>
+      <div class="label">内存</div>
+      <div class="slot"><button class="btn" type="button">TALLY</button></div>
+    </div></div>
+    <div class="verdict">最贴形态，"维护电脑"的味道最淡。</div>
+  </div>
+
+  <!-- 3 -->
+  <div class="col">
+    <div class="name">TIDY</div>
+    <div class="cname">收拾</div>
+    <div class="desc">功能即品牌：按下去就是收拾干净。最直白、最不会被误解，但也最不像个名字。</div>
+    <div class="slice"><div class="rail">
+      <div class="clip">21 字符</div>
+      <div class="metric"><div class="meter"><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell on s2"></i><i class="cell on"></i></div></div>
+      <div class="label">CPU</div>
+      <div class="metric"><div class="meter"><i class="cell"></i><i class="cell on s5"></i><i class="cell on s4"></i><i class="cell on s3"></i><i class="cell on s2"></i><i class="cell on"></i></div></div>
+      <div class="label">内存</div>
+      <div class="slot"><button class="btn" type="button">TIDY</button></div>
+    </div></div>
+    <div class="verdict">最不会错，也最没记忆点。</div>
+  </div>
+
+  <!-- 4 -->
+  <div class="col">
+    <div class="name">GRAIN</div>
+    <div class="cname">颗粒</div>
+    <div class="desc">每一格都是一颗颗粒。最抽象、最简约，也最耐看。代价是冷，第一眼不知道它做什么。</div>
+    <div class="slice"><div class="rail">
+      <div class="clip">21 字符</div>
+      <div class="metric"><div class="meter"><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell on s2"></i><i class="cell on"></i></div></div>
+      <div class="label">CPU</div>
+      <div class="metric"><div class="meter"><i class="cell"></i><i class="cell on s5"></i><i class="cell on s4"></i><i class="cell on s3"></i><i class="cell on s2"></i><i class="cell on"></i></div></div>
+      <div class="label">内存</div>
+      <div class="slot"><button class="btn" type="button">GRAIN</button></div>
+    </div></div>
+    <div class="verdict">最简约，也最不像工具。</div>
+  </div>
+
+  <!-- 5 -->
+  <div class="col">
+    <div class="name">KERN</div>
+    <div class="cname">收紧</div>
+    <div class="desc">排版术语"字距收紧"，让一行字更紧凑。借来指让系统更紧凑。极客味最重，普通人看不懂。</div>
+    <div class="slice"><div class="rail">
+      <div class="clip">21 字符</div>
+      <div class="metric"><div class="meter"><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell on s2"></i><i class="cell on"></i></div></div>
+      <div class="label">CPU</div>
+      <div class="metric"><div class="meter"><i class="cell"></i><i class="cell on s5"></i><i class="cell on s4"></i><i class="cell on s3"></i><i class="cell on s2"></i><i class="cell on"></i></div></div>
+      <div class="label">内存</div>
+      <div class="slot"><button class="btn" type="button">KERN</button></div>
+    </div></div>
+    <div class="verdict">最酷，也最挑人。</div>
+  </div>
+</div>
+
+<div class="rule"></div>
+
+<div class="h2">按钮放大 3×　<span>看按钮里的字到底占多少宽（按钮内宽 42px）</span></div>
+<div class="row">
+  <div class="col"><div class="zoom"><button class="btn">CLIK</button></div><div class="w">4 字母 · 轻松</div></div>
+  <div class="col"><div class="zoom"><button class="btn">FLICK</button></div><div class="w">5 字母 · 宽松 · <b>推荐</b></div></div>
+  <div class="col"><div class="zoom"><button class="btn">TALLY</button></div><div class="w">5 字母 · 宽松</div></div>
+  <div class="col"><div class="zoom"><button class="btn">TIDY</button></div><div class="w">4 字母 · 轻松</div></div>
+  <div class="col"><div class="zoom"><button class="btn">GRAIN</button></div><div class="w">5 字母 · 宽松</div></div>
+  <div class="col"><div class="zoom"><button class="btn">KERN</button></div><div class="w">4 字母 · 轻松</div></div>
+</div>
+
+<div class="rule"></div>
+
+<div class="h2">撞名检查　<span>我按你的使用场景查的，不是随口起名</span></div>
+<table>
+  <tr><th style="width:86px">名字</th><th style="width:300px">已知同名</th><th>对本项目的影响</th></tr>
+  <tr><td class="mono">CLIK</td><td class="no">无强同名</td><td class="hit">拼写错误本身就是风险：搜索引擎会纠正成 click</td></tr>
+  <tr><td class="mono">FLICK</td><td class="no">Flickr（差一个字母）、Flick 手势名</td><td class="no">不同领域，做个人工具无碍</td></tr>
+  <tr><td class="mono">TALLY</td><td class="hit">Tally ERP（印度财务软件）</td><td class="no">领域完全无关，但外网搜索会撞</td></tr>
+  <tr><td class="mono">TIDY</td><td class="hit">HTML Tidy（开发者都认识）</td><td class="hit">你这个受众恰好是计算机专业的，容易混</td></tr>
+  <tr><td class="mono">GRAIN</td><td class="no">无明显同名</td><td class="no">干净</td></tr>
+  <tr><td class="mono">KERN</td><td class="no">无明显同名</td><td class="no">干净但生僻</td></tr>
+</table>
+
+</body>
+</html>

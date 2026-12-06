@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A · 原生 Fluent | 机衡</title>
+<style>
+:root {
+  --board: #F7F8FA;
+  --board-ink: #1A1A1A;
+  --board-muted: #616161;
+  --board-line: #D8DBE1;
+  --stage: radial-gradient(ellipse at 83% 5%, #E2E5F3, transparent 58%), linear-gradient(130deg, #EFF2F7, #E5EAF0);
+  --mica: #F3F3F3;
+  --layer: rgba(255,255,255,.62);
+  --white: #FFFFFF;
+  --ink: #1A1A1A;
+  --muted: #616161;
+  --quiet: #8A8A8A;
+  --rule: rgba(0,0,0,.06);
+  --track: #DCDCDC;
+  --fill: #616161;
+  --blue: #0067C0;
+  --focus: #454545;
+  --shadow: 0 12px 32px rgba(33,45,61,.10), 0 2px 5px rgba(33,45,61,.07);
+  --acrylic: rgba(27,31,40,.81);
+  --dark-stroke: rgba(255,255,255,.18);
+  --dark-label: #D4D7DF;
+  --wallpaper: radial-gradient(ellipse at 78% 92%, #465A75, transparent 70%), linear-gradient(112deg, #161C26, #2B3A4D);
+  --reveal-time: 200ms;
+  --reveal-ease: cubic-bezier(.2,0,0,1);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; overflow: hidden; }
+body {
+  background: var(--board);
+  color: var(--board-ink);
+  font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+}
+button, a { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { text-decoration: none; }
+a:focus-visible, button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+h1, h2, p, figure, dl, dd { margin: 0; }
+svg { display: block; flex-shrink: 0; }
+.icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.defs { position: absolute; width: 0; height: 0; }
+
+.board {
+  width: 1280px;
+  height: 900px;
+  padding: 0 56px;
+  display: grid;
+  grid-template-rows: 116px 636px 148px;
+}
+.board-head, .specs { display: flex; align-items: center; justify-content: space-between; }
+.board-head h1 { font-size: 24px; font-weight: 700; }
+.board-head p { color: var(--board-muted); font-size: 13px; }
+.scenes {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--stage);
+  border: 1px solid var(--board-line);
+}
+.left {
+  display: grid;
+  grid-template-rows: 146px 238px 154px;
+  place-items: center;
+  align-content: center;
+  border-right: 1px solid var(--board-line);
+}
+.right { display: flex; justify-content: center; align-items: flex-start; padding-top: 45px; }
+.scene { width: max-content; }
+figcaption { margin-top: 13px; text-align: center; font-size: 11px; color: var(--board-muted); }
+.specs { gap: 24px; }
+.palette { display: flex; gap: 10px 15px; flex-wrap: wrap; max-width: 610px; }
+.palette span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 11px; color: var(--board-muted); }
+.palette i { width: 12px; height: 12px; background: var(--swatch); border: 1px solid var(--board-line); }
+.spec-copy { display: grid; gap: 5px; text-align: right; font-size: 11px; color: var(--board-muted); }
+.spec-copy strong { font-size: 13px; font-weight: 600; color: var(--board-ink); }
+.target:target .widget { animation: reveal var(--reveal-time) var(--reveal-ease) both; }
+.settings-pop {
+  position: absolute;
+  inset: 66px 18px auto auto;
+  margin: 0;
+  padding: 10px 12px;
+  max-width: 260px;
+  z-index: 2;
+  font: inherit;
+}
+.live-toast { position: fixed !important; right: 72px; bottom: 124px; z-index: 5; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}
+
+.widget {
+  position: relative;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--layer);
+  background-color: var(--mica);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  font-size: 12px;
+  line-height: 20px;
+}
+.num { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+.idle {
+  width: 188px;
+  height: 44px;
+  display: grid;
+  grid-template-columns: 18px 1fr auto 12px;
+  gap: 8px;
+  align-items: center;
+  padding: 0 10px;
+  background: linear-gradient(var(--layer), var(--layer)), var(--mica);
+}
+.idle > span { display: grid; line-height: 15px; }
+.idle small { color: var(--muted); font-size: 10px; }
+.idle strong { font-size: 18px; font-weight: 600; }
+.idle .chevron { width: 12px; height: 12px; color: var(--muted); }
+
+.busy { width: 286px; padding: 12px 14px; }
+.busy header, .usage-note, .breakdown div { display: flex; align-items: baseline; justify-content: space-between; }
+.busy h2, .block h2 { font-size: 12px; font-weight: 600; }
+.busy header span, .breakdown dt { color: var(--muted); }
+.meter {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--fill) var(--progress), var(--track) var(--progress));
+}
+.busy .meter { margin: 7px 0 9px; }
+.breakdown { display: grid; gap: 1px; }
+.breakdown .total { border-top: 1px solid var(--rule); margin-top: 5px; padding-top: 6px; }
+.total dd { font-size: 18px; font-weight: 600; }
+
+.clip {
+  width: 260px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 13px;
+  background: linear-gradient(var(--layer), var(--layer)), var(--mica);
+}
+.clip .clip-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 4px; background: var(--mica); }
+.clip strong { font-weight: 600; }
+.clip p { color: var(--muted); font-size: 11px; line-height: 17px; }
+
+.expand { width: 332px; height: 426px; padding: 14px; }
+.panel-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; height: 28px; }
+.panel-head strong { font-size: 13px; font-weight: 600; }
+.panel-head .status { width: 6px; height: 6px; border-radius: 50%; background: var(--quiet); }
+.settings { margin-left: auto; }
+.settings summary { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--rule); border-radius: 4px; background: var(--layer); cursor: pointer; }
+.settings summary::-webkit-details-marker { display: none; }
+.settings summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.settings-pop { top: 45px; right: 14px; background: var(--white); border: 1px solid var(--rule); border-radius: 4px; box-shadow: var(--shadow); }
+.block { position: relative; background: var(--layer); border: 1px solid var(--rule); border-radius: 4px; padding: 9px 12px 10px 16px; }
+.block + .block { margin-top: 10px; }
+.block::before { content: ""; position: absolute; width: 3px; border-radius: 4px; inset: 11px auto 11px 6px; background: var(--quiet); }
+.block.memory::before { background: var(--fill); }
+.reading { display: flex; align-items: baseline; gap: 6px; margin: 4px 0 8px; line-height: 1; }
+.reading strong { font-size: 36px; font-weight: 600; letter-spacing: -.05em; }
+.reading span { color: var(--muted); }
+.usage-note { margin-top: 5px; font-size: 11px; color: var(--muted); }
+.purge {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 30px;
+  margin-top: 10px;
+  border-radius: 4px;
+  background: var(--blue);
+  color: var(--white);
+  font-weight: 600;
+}
+.history { display: grid; margin-top: 3px; }
+.record { display: grid; grid-template-columns: 17px 1fr auto; align-items: center; gap: 6px; min-height: 35px; padding: 3px 0; }
+.record + .record { border-top: 1px solid var(--rule); }
+.record span { display: grid; line-height: 15px; }
+.record small, .record time { font-size: 10px; color: var(--muted); }
+.record .icon { width: 14px; height: 14px; color: var(--muted); }
+.record[data-replay]:hover { text-decoration: underline; }
+
+.dark-scene { position: absolute; right: 42px; bottom: 17px; }
+.wallpaper { display: grid; place-items: center; width: 220px; height: 66px; border-radius: 8px; background: var(--wallpaper); }
+.dark-idle { color: var(--white); border-color: var(--dark-stroke); background: var(--acrylic); backdrop-filter: blur(14px); }
+.dark-idle small, .dark-idle .chevron { color: var(--dark-label); }
+.dark-scene figcaption { margin-top: 7px; }
+
+@keyframes reveal { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="memory" viewBox="0 0 20 20"><rect x="3" y="6" width="14" height="8" rx="1"/><path d="M6 6V4m4 2V4m4 2V4M6 16v-2m4 2v-2m4 2v-2M7 10h6"/></symbol>
+  <symbol id="chevron" viewBox="0 0 20 20"><path d="m7 5 5 5-5 5"/></symbol>
+  <symbol id="clipboard" viewBox="0 0 20 20"><path d="M7 5H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2"/><rect x="7" y="3" width="6" height="4" rx="1"/><path d="M7 10h6m-6 3h4"/></symbol>
+  <symbol id="files" viewBox="0 0 20 20"><path d="M6 7V3h6l4 4v10H6v-3m6-11v4h4M3 8v8m3-6h7m-7 3h7"/></symbol>
+  <symbol id="image" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="1"/><circle cx="7" cy="8" r="1"/><path d="m4 14 4-4 3 3 2-2 4 4"/></symbol>
+  <symbol id="settings" viewBox="0 0 20 20"><path d="M4 6h12M4 10h12M4 14h12M8 4v4m4 0v4m-5 0v4"/></symbol>
+</svg>
+<main class="board">
+  <header class="board-head">
+    <h1>A · 原生 Fluent</h1>
+    <p>像 Windows 11 自带的小组件</p>
+  </header>
+  <div class="scenes">
+    <div class="left">
+      <figure class="scene">
+        <a class="widget idle" data-state="idle" href="#expand" aria-label="内存使用率 77%，压力中等，打开面板">
+          <svg class="icon" aria-hidden="true"><use href="#memory"/></svg>
+          <span>内存 <small>压力中等</small></span>
+          <strong class="num">77%</strong>
+          <svg class="icon chevron" aria-hidden="true"><use href="#chevron"/></svg>
+        </a>
+        <figcaption>常驻态 188×44</figcaption>
+      </figure>
+      <figure class="scene target" id="busy">
+        <section class="widget busy" data-state="busy" aria-label="清理进度与结果">
+          <header><h2>清理完成</h2><span class="num">100%</span></header>
+          <div class="meter" style="--progress:100%" role="progressbar" aria-label="清理进度" aria-valuenow="100"></div>
+          <dl class="breakdown">
+            <div><dt>备用列表</dt><dd class="num">1.6 GB</dd></div>
+            <div><dt>已修改页</dt><dd class="num">+ 0.5 GB</dd></div>
+            <div class="total"><dt>释放</dt><dd class="num">2.1 GB</dd></div>
+          </dl>
+        </section>
+        <figcaption>优化结果 · 进度与释放明细</figcaption>
+      </figure>
+      <figure class="scene target" id="clip">
+        <section class="widget clip" data-state="clip" aria-label="剪贴板提示">
+          <div class="clip-icon"><svg class="icon" aria-hidden="true"><use href="#clipboard"/></svg></div>
+          <div><strong>已复制 1,284 字</strong><p>文本 · 剪贴板</p></div>
+        </section>
+        <figcaption>剪贴板 260×64 · 停留 2.5 秒</figcaption>
+      </figure>
+    </div>
+    <div class="right">
+      <figure class="scene target" id="expand">
+        <section class="widget expand" data-state="expand" aria-label="机衡面板">
+          <header class="panel-head">
+            <svg class="icon" aria-hidden="true"><use href="#memory"/></svg><strong>机衡</strong><span class="status" title="压力中等" aria-hidden="true"></span>
+            <details class="settings">
+              <summary aria-label="设置"><svg class="icon" aria-hidden="true"><use href="#settings"/></svg></summary>
+              <p class="settings-pop">外观 · 跟随系统主题</p>
+            </details>
+          </header>
+          <section class="block memory">
+            <h2>内存</h2>
+            <div class="reading num"><strong>12.4</strong><span>GB 已用</span></div>
+            <div class="meter" style="--progress:77%" role="meter" aria-label="内存使用率" aria-valuenow="77"></div>
+            <p class="usage-note"><span>可用 3.6 GB / 共 16.0 GB</span><span class="num">77%</span></p>
+            <a class="purge" href="#busy">清理内存</a>
+          </section>
+          <section class="block">
+            <h2>剪贴板</h2>
+            <div class="history">
+              <a class="record" href="#clip" data-replay title="预览剪贴板提示">
+                <svg class="icon" aria-hidden="true"><use href="#clipboard"/></svg><span>已复制 1,284 字</span><time datetime="14:32">14:32</time>
+              </a>
+              <div class="record">
+                <svg class="icon" aria-hidden="true"><use href="#files"/></svg><span>已复制 3 个文件 · 12.4 MB<small>1 个 PDF、2 张 PNG</small></span><time datetime="14:28">14:28</time>
+              </div>
+              <div class="record">
+                <svg class="icon" aria-hidden="true"><use href="#image"/></svg><span>已复制图片 1920×1080</span><time datetime="14:19">14:19</time>
+              </div>
+            </div>
+          </section>
+        </section>
+        <figcaption>展开态 332×426</figcaption>
+      </figure>
+      <figure class="scene dark-scene">
+        <div class="wallpaper">
+          <a class="widget idle dark-idle" href="#expand" aria-label="深色主题，内存使用率 77%，打开面板">
+            <svg class="icon" aria-hidden="true"><use href="#memory"/></svg>
+            <span>内存 <small>压力中等</small></span>
+            <strong class="num">77%</strong>
+            <svg class="icon chevron" aria-hidden="true"><use href="#chevron"/></svg>
+          </a>
+        </div>
+        <figcaption>深色亚克力 188×44</figcaption>
+      </figure>
+    </div>
+  </div>
+  <footer class="specs">
+    <div class="palette" aria-label="配色">
+      <span><i style="--swatch:var(--mica)"></i>主色 #F3F3F3</span>
+      <span><i style="--swatch:var(--ink)"></i>正文 #1A1A1A</span>
+      <span><i style="--swatch:var(--muted)"></i>辅色 #616161</span>
+      <span><i style="--swatch:var(--quiet)"></i>状态 #8A8A8A</span>
+      <span><i style="--swatch:var(--blue)"></i>强调 #0067C0</span>
+    </div>
+    <div class="spec-copy">
+      <strong>适合习惯 Windows 11 默认界面的人</strong>
+      <p>圆角 8 / 4 px　·　字号 10 / 12 / 18 / 36 px　·　淡入与 4 px 位移 200 ms</p>
+    </div>
+  </footer>
+</main>
+<script>
+  // 预览剪贴板浮现。板面保留可随时阅读的定格样本。
+  const preview = document.querySelector("[data-replay]");
+  const sample = document.querySelector('[data-state="clip"]');
+  let toast;
+
+  preview.addEventListener("click", () => {
+    toast?.remove();
+    const current = sample.cloneNode(true);
+    current.removeAttribute("data-state");
+    current.classList.add("live-toast");
+    current.setAttribute("aria-hidden", "true");
+    document.body.append(current);
+    toast = current;
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!reduced) {
+      current.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "translateY(0)" }], {
+        duration: 200,
+        easing: "cubic-bezier(.2,0,0,1)"
+      });
+    }
+    setTimeout(() => current.remove(), 2500);
+  });
+</script>
+</body>
+</html>

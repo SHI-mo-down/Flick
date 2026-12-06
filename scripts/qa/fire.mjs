@@ -1,0 +1,370 @@
+#!/usr/bin/env node
+/**
+ * scripts/qa/fire.mjs — 任务完成触发器（哨兵协议）
+ *
+ * 用法:
+ *   node scripts/qa/fire.mjs <task-id> <探针文件...>
+ *
+ * 设计原则：不信任任何口头/日志声明。只有本脚本把全部硬检查跑通，
+ * 才会写 docs/trigger/<task-id>.done.json 并打印 TRIGGER_FIRED。
+ * 任何一项失败 → exit 1，绝不写哨兵。
+ *
+ * 任务表见下方 TASKS。每个页面可指定：内容标记、截图视口、是否要求"渲染尺寸精确等于设计尺寸"。
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(import.meta.dirname, '..', '..');
+const P = (rel) => path.join(ROOT, rel);
+
+// ------------------------------------------------------------------ 任务定义
+const STATE4 = ['idle', 'expand', 'clip', 'busy'];
+
+const TASKS = {
+  // ---------------------------------------------------------------- v1：四套风格
+  'style-mockups-v1': {
+    pages: [
+      { html: 'design/mockups/a-fluent.html', shot: 'assets/shots/a-fluent.png', w: 1280, h: 900, dsf: 2, label: 'A 原生 Fluent', states: STATE4 },
+      { html: 'design/mockups/b-hud.html', shot: 'assets/shots/b-hud.png', w: 1280, h: 900, dsf: 2, label: 'B 暗黑 HUD', states: STATE4 },
+      { html: 'design/mockups/c-capsule.html', shot: 'assets/shots/c-capsule.png', w: 1280, h: 900, dsf: 2, label: 'C 暖奶油胶囊', states: STATE4 },
+      { html: 'design/mockups/d-swiss.html', shot: 'assets/shots/d-swiss.png', w: 1280, h: 900, dsf: 2, label: 'D 瑞士纸感', states: STATE4 },
+    ],
+    extras: [{ html: 'design/compare.html', shot: 'assets/shots/compare.png', w: 1280, h: 900, dsf: 2 }],
+    distinct: true,
+    report: 'docs/04-codex-交付报告.md',
+  },
+
+  // ---------------------------------------------------------------- v2：D 系方块进度条
+  'swiss-v2': {
+    pages: [
+      {
+        html: 'design/d-swiss-v2/variants-a.html', shot: 'assets/shots/d-var-a.png',
+        w: 1280, h: 900, dsf: 2, label: 'D1-D3 变体',
+        variants: ['d1-rule', 'd2-block', 'd3-column'],
+      },
+      {
+        html: 'design/d-swiss-v2/variants-b.html', shot: 'assets/shots/d-var-b.png',
+        w: 1280, h: 900, dsf: 2, label: 'D4-D6 变体',
+        variants: ['d4-mirror', 'd5-matrix', 'd6-night'],
+      },
+      {
+        // 真实尺寸渲染：必须恰好 1920x1080 像素，不允许缩放
+        html: 'design/d-swiss-v2/desktop.html', shot: 'assets/shots/d-desktop.png',
+        w: 1920, h: 1080, dsf: 1, label: '真实桌面 1:1', exact: [1920, 1080],
+      },
+      {
+        html: 'design/d-swiss-v2/interactive.html', shot: 'assets/shots/d-interactive.png',
+        w: 1280, h: 900, dsf: 2, label: '可交互流程',
+        states: ['idle', 'expand', 'busy', 'result', 'clip'],
+      },
+    ],
+    extras: [],
+    distinct: true,
+    report: 'docs/05-codex-交付报告-方块版.md',
+    // 每个变体区块里都必须同时出现 CPU 与内存两条方块进度条
+    meterRequirement: true,
+  },
+
+  // ---------------------------------------------------------------- v3：竖排细轨 + Claude 暖色
+  'claude-rail-v3': {
+    pages: [
+      {
+        html: 'design/claude-rail/rail-a.html', shot: 'assets/shots/c-rail-a.png',
+        w: 1280, h: 900, dsf: 2, label: 'V1-V3 竖轨',
+        variants: ['v1-slim', 'v2-wide', 'v3-card'],
+      },
+      {
+        html: 'design/claude-rail/rail-b.html', shot: 'assets/shots/c-rail-b.png',
+        w: 1280, h: 900, dsf: 2, label: 'V4-V6 竖轨',
+        variants: ['v4-dual', 'v5-layered', 'v6-night'],
+      },
+      {
+        html: 'design/claude-rail/desktop.html', shot: 'assets/shots/c-desktop.png',
+        w: 1920, h: 1080, dsf: 1, label: '真实桌面 1:1', exact: [1920, 1080],
+      },
+      {
+        html: 'design/claude-rail/interactive.html', shot: 'assets/shots/c-interactive.png',
+        w: 1280, h: 900, dsf: 2, label: '可交互流程',
+        states: ['idle', 'expand', 'busy', 'result', 'clip'],
+      },
+    ],
+    extras: [],
+    distinct: true,
+    report: 'docs/06-codex-交付报告-Claude轨.md',
+    meterRequirement: true,
+    vertical: true,      // 方块必须竖排
+    clipCount: true,     // 每个变体都要有剪贴板字数
+    palette: ['#D97757', '#FAF9F5'],   // 必须真的用 Claude 暖色板
+  },
+
+  // ---------------------------------------------------------------- v4：极简竖轨（无展开页）
+  'rail-v4': {
+    pages: [
+      {
+        html: 'design/rail-v4/rail-a.html', shot: 'assets/shots/r-rail-a.png',
+        w: 1280, h: 900, dsf: 2, label: 'V1-V3 极简竖轨',
+        variants: ['v1-six', 'v2-eight', 'v3-counted'],
+      },
+      {
+        html: 'design/rail-v4/rail-b.html', shot: 'assets/shots/r-rail-b.png',
+        w: 1280, h: 900, dsf: 2, label: 'V4-V6 极简竖轨',
+        variants: ['v4-counted-eight', 'v5-night', 'v6-solid'],
+      },
+      {
+        html: 'design/rail-v4/desktop.html', shot: 'assets/shots/r-desktop.png',
+        w: 1920, h: 1080, dsf: 1, label: '真实桌面 1:1', exact: [1920, 1080],
+      },
+      {
+        html: 'design/rail-v4/interactive.html', shot: 'assets/shots/r-interactive.png',
+        w: 1280, h: 900, dsf: 2, label: '可交互流程',
+        states: ['idle', 'busy', 'result'],
+      },
+    ],
+    extras: [],
+    distinct: true,
+    report: 'docs/07-codex-交付报告-极简竖轨.md',
+    meterRequirement: true,
+    vertical: true,
+    clipCount: true,
+    palette: ['#D97757', '#FAF9F5', '#B23A2E'],   // 珊瑚橘 + 暖米白 + 满格深红
+    segments: [6, 8],            // 每个变体的格数只能是 6 或 8
+    forbid: ['data-state="expand"'],   // 本轮明确不做展开页
+  },
+};
+
+// ------------------------------------------------------------------ 基础工具
+const taskId = process.argv[2];
+const probes = process.argv.slice(3);
+const task = TASKS[taskId];
+
+if (!task) {
+  console.error(`未知 task-id: ${taskId}\n可用: ${Object.keys(TASKS).join(', ')}`);
+  process.exit(2);
+}
+
+const errors = [];
+let checks = 0;
+const ok = (m) => { checks++; console.log('  [ok]   ' + m); };
+const bad = (m) => { checks++; errors.push(m); console.log('  [FAIL] ' + m); };
+
+function findBrowser() {
+  const cands = [
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+  ];
+  for (const c of cands) if (fs.existsSync(c)) return c;
+  return null;
+}
+
+function shoot(browser, htmlRel, outRel, w, h, dsf) {
+  const out = P(outRel);
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  if (fs.existsSync(out)) fs.rmSync(out);
+  const url = pathToFileURL(P(htmlRel)).href;
+  const args = [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--hide-scrollbars',
+    `--force-device-scale-factor=${dsf}`,
+    `--window-size=${w},${h}`,
+    '--virtual-time-budget=2500',
+    '--screenshot=' + out,
+    url,
+  ];
+  try {
+    execFileSync(browser, args, { stdio: 'pipe', timeout: 120000 });
+  } catch (e) {
+    return { ok: false, err: String(e && e.message).slice(0, 300) };
+  }
+  if (!fs.existsSync(out)) return { ok: false, err: '截图文件未生成' };
+  return { ok: true, out };
+}
+
+function pngInfo(file) {
+  const b = fs.readFileSync(file);
+  if (b.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') return { bad: 'PNG 魔数错误' };
+  if (b.length < 40) return { bad: 'PNG 过短' };
+  return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), bytes: b.length };
+}
+
+const OFFLINE_BLACKLIST = [
+  /fonts\.googleapis\.com/i,
+  /fonts\.gstatic\.com/i,
+  /cdn\.jsdelivr\.net/i,
+  /unpkg\.com/i,
+  /cdnjs\.cloudflare\.com/i,
+  /<script[^>]+src\s*=/i,
+  /<link[^>]+href\s*=\s*["']https?:/i,
+  /@import\s+url/i,
+];
+
+function checkHtml(rel, spec) {
+  if (!fs.existsSync(P(rel))) { bad(`${rel} 不存在`); return null; }
+  const src = fs.readFileSync(P(rel), 'utf8');
+  if (src.length < 4000) { bad(`${rel} 内容过短 (${src.length} 字节)`); return null; }
+  if (!/<!doctype html/i.test(src)) { bad(`${rel} 缺少 doctype`); return null; }
+  if (!/<style/i.test(src)) { bad(`${rel} 缺少内联样式`); return null; }
+  for (const re of OFFLINE_BLACKLIST) {
+    if (re.test(src)) { bad(`${rel} 含外链资源（离线不可渲染）: ${re}`); return null; }
+  }
+  for (const s of spec.states || []) {
+    if (!new RegExp(`data-state\\s*=\\s*["']${s}["']`, 'i').test(src)) {
+      bad(`${rel} 缺少 data-state="${s}"`); return null;
+    }
+  }
+  for (const v of spec.variants || []) {
+    if (!new RegExp(`data-variant\\s*=\\s*["']${v}["']`, 'i').test(src)) {
+      bad(`${rel} 缺少 data-variant="${v}"`); return null;
+    }
+  }
+  if (spec.variants && task.meterRequirement) {
+    // 每个变体区块内必须有 CPU 与内存两条方块进度条
+    const cpu = (src.match(/data-meter\s*=\s*["']cpu["']/gi) || []).length;
+    const mem = (src.match(/data-meter\s*=\s*["']mem["']/gi) || []).length;
+    const need = spec.variants.length;
+    if (cpu < need || mem < need) {
+      bad(`${rel} 方块进度条不足：CPU ${cpu}/${need}，内存 ${mem}/${need}（每个变体都要有）`);
+      return null;
+    }
+    ok(`${rel} 方块进度条覆盖 CPU ${cpu} / 内存 ${mem}（变体 ${need} 个）`);
+  }
+  if (spec.variants && task.vertical) {
+    const need = spec.variants.length * 2;   // 每个变体 CPU + 内存各一条竖排
+    const axis = (src.match(/data-axis\s*=\s*["']vertical["']/gi) || []).length;
+    if (axis < need) {
+      bad(`${rel} 竖排方块不足：${axis}/${need}（每个变体的 CPU 与内存都必须 data-axis="vertical"）`);
+      return null;
+    }
+    ok(`${rel} 竖排方块 ${axis} 条`);
+  }
+  if (spec.variants && task.clipCount) {
+    const clip = (src.match(/data-clip-count/gi) || []).length;
+    if (clip < spec.variants.length) {
+      bad(`${rel} 剪贴板字数区不足：${clip}/${spec.variants.length}`);
+      return null;
+    }
+    ok(`${rel} 剪贴板字数区 ${clip} 处`);
+  }
+  if (task.palette) {
+    for (const hex of task.palette) {
+      if (!new RegExp(hex, 'i').test(src)) {
+        bad(`${rel} 缺少 Claude 色板色 ${hex}`);
+        return null;
+      }
+    }
+    ok(`${rel} 色板齐全 (${task.palette.join(' ')})`);
+  }
+  if (task.segments && spec.variants) {
+    const found = [...src.matchAll(/data-segments\s*=\s*["'](\d+)["']/gi)].map((m) => Number(m[1]));
+    if (!found.length) { bad(`${rel} 没有任何 data-segments 声明`); return null; }
+    const illegal = [...new Set(found)].filter((n) => !task.segments.includes(n));
+    if (illegal.length) {
+      bad(`${rel} 格数 ${illegal.join('/')} 不在允许值 ${task.segments.join('/')} 内`);
+      return null;
+    }
+    ok(`${rel} 格数声明 ${[...new Set(found)].sort().join('/')}，共 ${found.length} 条`);
+  }
+  if (task.forbid) {
+    for (const f of task.forbid) {
+      if (src.includes(f)) { bad(`${rel} 出现了本轮明确禁止的东西：${f}`); return null; }
+    }
+    ok(`${rel} 未出现禁止项 (${task.forbid.join(', ')})`);
+  }
+  ok(`${rel} 静态检查通过 (${(src.length / 1024).toFixed(1)} KB)`);
+  return src;
+}
+
+// ------------------------------------------------------------------ 主流程
+console.log(`\n=== fire.mjs :: task=${taskId} ===`);
+console.log(`probes: ${probes.length}\n`);
+
+for (const p of probes) {
+  if (!fs.existsSync(P(p))) bad(`探针文件缺失: ${p}`);
+  else ok(`探针存在: ${p}`);
+}
+
+const browser = findBrowser();
+if (!browser) bad('找不到 Chrome / Edge，无法做渲染探针');
+else ok(`浏览器: ${browser}`);
+
+const hashes = [];
+
+for (const spec of task.pages) {
+  checkHtml(spec.html, spec);
+  if (!browser) continue;
+  const r = shoot(browser, spec.html, spec.shot, spec.w, spec.h, spec.dsf);
+  if (!r.ok) { bad(`${spec.label} 截图失败: ${r.err}`); continue; }
+  const info = pngInfo(P(spec.shot));
+  if (info.bad) { bad(`${spec.label} 截图损坏: ${info.bad}`); continue; }
+
+  const expW = spec.w * spec.dsf;
+  const expH = spec.h * spec.dsf;
+  if (info.w !== expW || info.h !== expH) {
+    bad(`${spec.label} 渲染尺寸 ${info.w}x${info.h}，应为 ${expW}x${expH}`);
+    continue;
+  }
+  if (spec.exact && (info.w !== spec.exact[0] || info.h !== spec.exact[1])) {
+    bad(`${spec.label} 必须是 1:1 真实尺寸 ${spec.exact.join('x')}，实际 ${info.w}x${info.h}`);
+    continue;
+  }
+  if (info.bytes < 30000) { bad(`${spec.label} 截图疑似空白 (${info.bytes} 字节)`); continue; }
+
+  const h = crypto.createHash('sha256').update(fs.readFileSync(P(spec.shot))).digest('hex');
+  hashes.push({ name: spec.label, h });
+  ok(`${spec.label} 渲染通过 ${info.w}x${info.h} ${(info.bytes / 1024).toFixed(0)}KB sha=${h.slice(0, 12)}`);
+}
+
+for (const spec of task.extras || []) {
+  checkHtml(spec.html, spec);
+  if (!browser) continue;
+  const r = shoot(browser, spec.html, spec.shot, spec.w, spec.h, spec.dsf);
+  if (!r.ok) { bad(`${spec.html} 截图失败: ${r.err}`); continue; }
+  const info = pngInfo(P(spec.shot));
+  if (info.bad || info.bytes < 30000) { bad(`${spec.html} 截图异常`); continue; }
+  ok(`${spec.html} 渲染通过 ${info.w}x${info.h}`);
+}
+
+if (task.distinct && hashes.length >= 2) {
+  if (new Set(hashes.map((x) => x.h)).size < hashes.length) {
+    bad('多张渲染结果重复——疑似复制粘贴同一套界面改色');
+  } else {
+    ok(`${hashes.length} 张渲染结果互不相同`);
+  }
+}
+
+if (task.report) {
+  if (!fs.existsSync(P(task.report))) bad(`缺少交付报告 ${task.report}`);
+  else ok('交付报告存在');
+}
+
+// ------------------------------------------------------------------ 判定
+console.log('\n' + '-'.repeat(52));
+if (errors.length) {
+  console.log(`TRIGGER_NOT_FIRED  失败 ${errors.length} 项 / 共 ${checks} 项检查`);
+  for (const e of errors) console.log('  - ' + e);
+  process.exit(1);
+}
+
+const receipt = {
+  task_id: taskId,
+  fired_at: new Date().toISOString(),
+  checks,
+  probes,
+  artifacts: task.pages.map((p) => ({ html: p.html, png: p.shot, viewport: [p.w, p.h], dsf: p.dsf })),
+  screenshots_sha256: Object.fromEntries(hashes.map((x) => [x.name, x.h])),
+  script: 'scripts/qa/fire.mjs',
+};
+const outRel = `docs/trigger/${taskId}.done.json`;
+fs.mkdirSync(P('docs/trigger'), { recursive: true });
+fs.writeFileSync(P(outRel), JSON.stringify(receipt, null, 2), 'utf8');
+
+console.log(`全部 ${checks} 项检查通过`);
+console.log(`TRIGGER_FIRED ${outRel}`);

@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B · 暗黑 HUD | 机衡</title>
+<style>
+:root {
+  --board: #0C1217;
+  --board-ink: #E2EDF1;
+  --board-muted: #9CB0B8;
+  --board-line: #26404A;
+  --stage: #0C171E;
+  --stage-grid: rgba(133,196,212,.09);
+  --base: #06080B;
+  --cyan: #22D3EE;
+  --dark-cyan: #0E7490;
+  --amber: #F59E0B;
+  --danger: #EF4444;
+  --frame: #1F3A44;
+  --faded-segment: rgba(34,211,238,.20);
+  --ink: #D6E5E8;
+  --muted: #9BB2BB;
+  --scanline: rgba(161,226,240,.045);
+  --hud-grid: rgba(34,211,238,.035);
+  --focus: #22D3EE;
+  --cut: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+  --reveal-time: 120ms;
+  --reveal-ease: linear;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; overflow: hidden; }
+body {
+  background: var(--board);
+  color: var(--board-ink);
+  font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+}
+button, a { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { text-decoration: none; }
+a:focus-visible, button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+h1, h2, p, figure, dl, dd { margin: 0; }
+svg { display: block; flex-shrink: 0; }
+.icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.defs { position: absolute; width: 0; height: 0; }
+
+.board {
+  width: 1280px;
+  height: 900px;
+  padding: 0 56px;
+  display: grid;
+  grid-template-rows: 116px 636px 148px;
+}
+.board-head, .specs { display: flex; align-items: center; justify-content: space-between; }
+.board-head h1 { font-size: 24px; font-weight: 700; }
+.board-head p { color: var(--board-muted); font-size: 13px; }
+.scenes {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--stage);
+  border: 1px solid var(--board-line);
+}
+.left {
+  display: grid;
+  grid-template-rows: 146px 238px 154px;
+  place-items: center;
+  align-content: center;
+  border-right: 1px solid var(--board-line);
+}
+.right { display: flex; justify-content: center; align-items: flex-start; padding-top: 45px; }
+.scene { width: max-content; }
+figcaption { margin-top: 13px; text-align: center; font-size: 11px; color: var(--board-muted); }
+.specs { gap: 24px; }
+.palette { display: flex; gap: 10px 15px; flex-wrap: wrap; max-width: 610px; }
+.palette span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 11px; color: var(--board-muted); }
+.palette i { width: 12px; height: 12px; background: var(--swatch); border: 1px solid var(--board-line); }
+.spec-copy { display: grid; gap: 5px; text-align: right; font-size: 11px; color: var(--board-muted); }
+.spec-copy strong { font-size: 13px; font-weight: 600; color: var(--board-ink); }
+.target:target .widget { animation: reveal var(--reveal-time) var(--reveal-ease) both; }
+.settings-pop {
+  position: absolute;
+  inset: 66px 18px auto auto;
+  margin: 0;
+  padding: 10px 12px;
+  max-width: 260px;
+  z-index: 2;
+  font: inherit;
+}
+.live-toast { position: fixed !important; right: 72px; bottom: 124px; z-index: 5; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}
+
+.scenes {
+  background-color: var(--stage);
+  background-image: linear-gradient(var(--stage-grid) 1px, transparent 1px), linear-gradient(90deg, var(--stage-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.widget {
+  position: relative;
+  isolation: isolate;
+  clip-path: var(--cut);
+  background: var(--frame);
+  color: var(--ink);
+  font: 12px/1.4 "Cascadia Mono", "Consolas", "Microsoft YaHei UI", monospace;
+  font-variant-numeric: tabular-nums;
+}
+.widget::before {
+  content: "";
+  z-index: -2;
+  position: absolute;
+  inset: 1px;
+  clip-path: var(--cut);
+  background-color: var(--base);
+  background-image: linear-gradient(var(--hud-grid) 1px, transparent 1px), linear-gradient(90deg, var(--hud-grid) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+.widget::after {
+  content: "";
+  z-index: 3;
+  position: absolute;
+  inset: 1px;
+  background: repeating-linear-gradient(to bottom, var(--scanline) 0 1px, transparent 1px 4px);
+  pointer-events: none;
+  animation: scan 2.4s linear infinite;
+}
+.widget:focus-visible { outline: 0; background: var(--cyan); }
+.tag { font-size: 9px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; }
+.warn { color: var(--amber); }
+.segments { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; }
+.segments i { height: 16px; border: 1px solid var(--faded-segment); }
+.segments i:nth-child(-n+9), .segments.complete i { border-color: var(--cyan); background: var(--cyan); }
+.segments:not(.complete) i:nth-child(9) { border-color: var(--amber); background: var(--amber); }
+
+.idle { width: 216px; height: 42px; display: grid; grid-template-columns: 48px 1fr 37px; gap: 7px; align-items: center; padding: 0 10px; }
+.idle .tag { line-height: 1.25; color: var(--cyan); letter-spacing: .1em; }
+.idle .tag small { display: block; color: var(--muted); font-size: 8px; letter-spacing: .06em; }
+.idle .segments { gap: 2px; }
+.idle .segments i { height: 10px; }
+.idle .reading { text-align: right; line-height: 1; color: var(--cyan); }
+.idle .reading strong { font-size: 17px; font-weight: 600; }
+.idle .reading small { display: block; margin-top: 3px; font-size: 8px; white-space: nowrap; }
+
+.busy { width: 296px; padding: 13px 14px; }
+.busy header, .line { display: flex; justify-content: space-between; align-items: center; }
+.busy h2, .busy header span { color: var(--cyan); }
+.busy .segments { margin: 8px 0 9px; }
+.busy .segments i { height: 9px; }
+.busy .line { min-height: 24px; }
+.busy dt { color: var(--muted); }
+.busy .total { border-top: 1px solid var(--frame); padding-top: 6px; margin-top: 4px; color: var(--cyan); }
+.busy .total strong { font-size: 24px; line-height: 1; font-weight: 600; }
+
+.clip { display: grid; width: 290px; height: 64px; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; padding: 0 12px; }
+.clip .packet { height: 32px; width: 32px; display: grid; place-items: center; color: var(--cyan); border: 1px solid var(--dark-cyan); }
+.clip .tag { color: var(--cyan); }
+.clip strong, .clip small { display: block; }
+.clip small, .clip time { font-size: 9px; color: var(--muted); }
+
+.expand { width: 350px; height: 424px; padding: 14px; display: flex; flex-direction: column; }
+.ledger { margin-top: auto; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; border-top: 1px solid var(--frame); padding-top: 7px; color: var(--muted); font-size: 10px; }
+.ledger .tag { color: var(--muted); }
+.ledger b { color: var(--amber); font-weight: 700; font-size: 12px; }
+.console-head { display: grid; grid-template-columns: 1fr auto 27px; align-items: center; gap: 12px; border-bottom: 1px solid var(--frame); padding-bottom: 9px; }
+.console-head h2 { color: var(--cyan); font-size: 13px; }
+.console-head h2 span { color: var(--muted); font-size: 10px; letter-spacing: 0; }
+.console-head time { color: var(--muted); font-size: 10px; }
+.settings summary { display: grid; place-items: center; width: 27px; height: 25px; cursor: pointer; border: 1px solid var(--frame); color: var(--cyan); }
+.settings summary::-webkit-details-marker { display: none; }
+.settings summary:focus-visible { outline: 1px solid var(--cyan); outline-offset: 2px; }
+.settings-pop { top: 44px; right: 14px; background: var(--base); border: 1px solid var(--dark-cyan); color: var(--ink); }
+
+.dashboard { display: grid; grid-template-columns: 1fr 91px; margin-top: 14px; border: 1px solid var(--frame); }
+.rack { padding: 11px 10px 9px; }
+.rack .tag { color: var(--muted); }
+.rack .segments { margin: 14px 0 8px; }
+.scale { display: flex; justify-content: space-between; font-size: 9px; color: var(--muted); }
+.stat { padding: 8px 8px 7px; border-left: 1px solid var(--frame); display: grid; align-content: center; justify-items: end; }
+.stat strong { color: var(--cyan); font-size: 24px; font-weight: 600; line-height: 1; }
+.stat span { margin-top: 5px; text-align: right; color: var(--muted); font-size: 10px; }
+.stat .warn { margin-top: 4px; }
+.available { font-size: 11px; margin: 9px 0; color: var(--muted); }
+.purge { display: flex; height: 34px; align-items: center; justify-content: space-between; gap: 6px; padding: 0 9px; border: 1px solid var(--dark-cyan); color: var(--cyan); font-weight: 600; }
+.purge span { color: var(--ink); font-size: 10px; font-weight: 400; }
+.purge:hover { border-color: var(--cyan); }
+.history { margin-top: 14px; }
+.history h2 { color: var(--cyan); padding-bottom: 5px; }
+.record { display: grid; grid-template-columns: 38px 1fr 36px; align-items: center; gap: 6px; min-height: 33px; padding: 3px 0; border-top: 1px solid var(--frame); }
+.record[data-replay] { min-height: 40px; }
+.record[data-replay]:hover .caption { color: var(--cyan); }
+.record .tag { color: var(--muted); }
+.record .caption { font-size: 11px; line-height: 16px; }
+.record small, .record time { font-size: 9px; color: var(--muted); }
+.record small { display: block; }
+
+.ticker { animation: tick 2.4s steps(1, end) infinite; }
+@keyframes tick { 0%, 90%, 100% { transform: translateY(0); } 86% { transform: translateY(-1px); } }
+@keyframes scan { to { background-position: 0 4px; } }
+@keyframes reveal { from { opacity: .55; } to { opacity: 1; } }
+</style>
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="packet" viewBox="0 0 20 20"><path d="M3 6h10l4 4v6H3zM7 3h7l3 3m-4 0v4h4M6 10h4m-4 3h7"/></symbol>
+  <symbol id="settings" viewBox="0 0 20 20"><path d="M3 6h5m4 0h5M3 14h9m4 0h1"/><rect x="8" y="4" width="4" height="4"/><rect x="12" y="12" width="4" height="4"/></symbol>
+</svg>
+<main class="board">
+  <header class="board-head">
+    <h1>B · 暗黑 HUD</h1>
+    <p>给硬核玩家和极客的仪表盘</p>
+  </header>
+  <div class="scenes">
+    <div class="left">
+      <figure class="scene">
+        <a class="widget idle" data-state="idle" href="#expand" aria-label="内存使用率 77%，压力中等，打开仪表盘">
+          <span class="tag">SYS.MEM<small>14:32</small></span>
+          <div class="segments" role="meter" aria-label="内存电平" aria-valuenow="77"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <span class="reading ticker"><strong>77%</strong><small class="warn">MID ▸</small></span>
+        </a>
+        <figcaption>常驻态 216×42</figcaption>
+      </figure>
+      <figure class="scene target" id="busy">
+        <section class="widget busy" data-state="busy" aria-label="清理进度与结果">
+          <header><h2 class="tag">PURGE COMPLETE</h2><span class="tag">12/12 · 100%</span></header>
+          <div class="segments complete" role="progressbar" aria-label="清理进度" aria-valuenow="100"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <dl>
+            <div class="line"><dt>备用列表 / STANDBY</dt><dd>1.6 GB</dd></div>
+            <div class="line"><dt>已修改页 / MODIFIED</dt><dd>+ 0.5 GB</dd></div>
+            <div class="line total"><dt class="tag">RELEASED / 释放</dt><dd><strong>2.1</strong> GB</dd></div>
+          </dl>
+        </section>
+        <figcaption>优化结果 · 进度与释放明细</figcaption>
+      </figure>
+      <figure class="scene target" id="clip">
+        <section class="widget clip" data-state="clip" aria-label="剪贴板提示">
+          <div class="packet"><svg class="icon" aria-hidden="true"><use href="#packet"/></svg></div>
+          <div><div class="tag">CLIP / FILES</div><strong>已复制 3 个文件 · 12.4 MB</strong><small>1 个 PDF、2 张 PNG</small></div>
+          <time datetime="14:32">14:32</time>
+        </section>
+        <figcaption>剪贴板 290×64 · 停留 2.5 秒</figcaption>
+      </figure>
+    </div>
+    <div class="right">
+      <figure class="scene target" id="expand">
+        <section class="widget expand" data-state="expand" aria-label="机衡仪表盘">
+          <header class="console-head">
+            <h2 class="tag">SYS.MEM <span>/ 机衡</span></h2><time datetime="14:32:08">14:32:08</time>
+            <details class="settings">
+              <summary aria-label="设置"><svg class="icon" aria-hidden="true"><use href="#settings"/></svg></summary>
+              <p class="settings-pop">SETTINGS / 电平与动效</p>
+            </details>
+          </header>
+          <div class="dashboard">
+            <div class="rack">
+              <p class="tag">MEM 12.4/16.0 GB</p>
+              <div class="segments" role="meter" aria-label="内存使用率" aria-valuenow="77"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <p class="scale"><span>0</span><span>50</span><span>100%</span></p>
+            </div>
+            <div class="stat">
+              <strong class="ticker">77%</strong>
+              <span>12.4 GB 已用</span><span class="tag warn">压力中等</span>
+            </div>
+          </div>
+          <p class="available">可用 3.6 GB / 共 16.0 GB</p>
+          <a class="purge" href="#busy">PRESS [F] PURGE <span>清理内存 ↵</span></a>
+          <section class="history">
+            <h2 class="tag">CLIP / 剪贴板</h2>
+            <a class="record" href="#clip" data-replay title="预览剪贴板提示">
+              <span class="tag">FILES</span><span class="caption">已复制 3 个文件 · 12.4 MB<small>1 个 PDF、2 张 PNG</small></span><time datetime="14:32">14:32</time>
+            </a>
+            <div class="record"><span class="tag">TEXT</span><span class="caption">已复制 1,284 字</span><time datetime="14:28">14:28</time></div>
+            <div class="record"><span class="tag">IMAGE</span><span class="caption">已复制图片 1920×1080</span><time datetime="14:19">14:19</time></div>
+          </section>
+          <div class="ledger">
+            <span class="tag">AFTER / 代价</span>
+            <span>60s 内磁盘读取 <b>+340 MB</b></span>
+          </div>
+        </section>
+        <figcaption>展开态 350×424</figcaption>
+      </figure>
+
+    </div>
+  </div>
+  <footer class="specs">
+    <div class="palette" aria-label="配色">
+      <span><i style="--swatch:var(--base)"></i>主色 #06080B</span>
+      <span><i style="--swatch:var(--frame)"></i>描边 #1F3A44</span>
+      <span><i style="--swatch:var(--cyan)"></i>强调 #22D3EE</span>
+      <span><i style="--swatch:var(--dark-cyan)"></i>辅色 #0E7490</span>
+      <span><i style="--swatch:var(--amber)"></i>警告 #F59E0B</span>
+      <span><i style="--swatch:var(--danger)"></i>危险 #EF4444</span>
+    </div>
+    <div class="spec-copy">
+      <strong>适合偏爱仪表盘和高对比读数的人</strong>
+      <p>切角 8 px / 零圆角　·　字号 9 / 12 / 17 / 24 px　·　扫描循环 2.4 s</p>
+    </div>
+  </footer>
+</main>
+<script>
+  // 预览剪贴板浮现。板面保留可随时阅读的定格样本。
+  const preview = document.querySelector("[data-replay]");
+  const sample = document.querySelector('[data-state="clip"]');
+  let toast;
+
+  preview.addEventListener("click", () => {
+    toast?.remove();
+    const current = sample.cloneNode(true);
+    current.removeAttribute("data-state");
+    current.classList.add("live-toast");
+    current.setAttribute("aria-hidden", "true");
+    document.body.append(current);
+    toast = current;
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!reduced) {
+      current.animate([{ opacity: .35 }, { opacity: 1 }], {
+        duration: 120,
+        easing: "linear"
+      });
+    }
+    setTimeout(() => current.remove(), 2500);
+  });
+</script>
+</body>
+</html>

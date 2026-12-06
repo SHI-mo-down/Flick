@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>极简竖轨 v4 · 1920 × 1080 桌面</title>
+<style>
+:root {
+  --paper: #FAF9F5;
+  --surface: #FFFFFF;
+  --sunken: #F0EEE6;
+  --ink: #1F1E1D;
+  --muted: #6E6B64;
+  --line: #E8E3D9;
+  --accent: #D97757;
+  --danger: #B23A2E;
+  --accent-soft: #F3E2D9;
+  --wall-light: #F5F1E8;
+  --wall-dark: #EDE7DA;
+  --rail-shadow: 0 3px 12px rgba(56, 43, 33, .13);
+  --font: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  /* Rounded sRGB equivalents of the Oklab steps, from bottom to top. */
+  --fill-6-2: #D16B4F;
+  --fill-6-3: #CA5F46;
+  --fill-6-4: #C2533E;
+  --fill-6-5: #BA4736;
+  --fill-8-2: #D46F51;
+  --fill-8-3: #CE664B;
+  --fill-8-4: #C95E45;
+  --fill-8-5: #C3553F;
+  --fill-8-6: #BD4C3A;
+  --fill-8-7: #B84334;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; overflow: hidden; }
+body { background: var(--paper); color: var(--ink); font: 14px/1.45 var(--font); }
+h1, h2, p, figure { margin: 0; }
+.wallpaper {
+  position: relative;
+  background: var(--sample-background, linear-gradient(135deg, var(--wall-light), var(--wall-dark)));
+}
+.rail {
+  position: absolute;
+  inset-block: 0;
+  right: 20px;
+  margin-block: auto;
+  width: var(--rail-width, 50px);
+  height: max-content;
+  padding-inline: 4px;
+  border-radius: 11px;
+  background: var(--rail-surface, var(--surface));
+  color: var(--rail-ink, var(--ink));
+  box-shadow: var(--rail-shadow);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.clip-count {
+  display: grid;
+  height: 22px;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.metric {
+  padding-block: 4px 2px;
+  border-top: 1px solid var(--rail-line, var(--line));
+}
+.meter {
+  display: grid;
+  grid-auto-rows: var(--cell-height, 7px);
+  gap: var(--cell-gap, 3px);
+}
+.meter[data-segments="6"] {
+  --step: 20%;
+  --shade-2: var(--fill-6-2);
+  --shade-3: var(--fill-6-3);
+  --shade-4: var(--fill-6-4);
+  --shade-5: var(--fill-6-5);
+}
+.meter[data-segments="8"] {
+  --step: 14.2857142857%;
+  --shade-2: var(--fill-8-2);
+  --shade-3: var(--fill-8-3);
+  --shade-4: var(--fill-8-4);
+  --shade-5: var(--fill-8-5);
+  --shade-6: var(--fill-8-6);
+  --shade-7: var(--fill-8-7);
+}
+.cell {
+  position: relative;
+  border-radius: var(--cell-radius, 2px);
+  background: var(--empty, var(--sunken));
+}
+.cell:nth-last-child(2) { --fill: var(--shade-2); --level: 1; }
+.cell:nth-last-child(3) { --fill: var(--shade-3); --level: 2; }
+.cell:nth-last-child(4) { --fill: var(--shade-4); --level: 3; }
+.cell:nth-last-child(5) { --fill: var(--shade-5); --level: 4; }
+.cell:nth-last-child(6) { --fill: var(--shade-6); --level: 5; }
+.cell:nth-last-child(7) { --fill: var(--shade-7); --level: 6; }
+.cell:first-child { --fill: var(--danger); }
+.cell:last-child { --fill: var(--accent); }
+.cell::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--fill);
+  opacity: 0;
+  content: "";
+}
+@supports (color: color-mix(in oklab, red, white)) {
+  .cell:not(:first-child, :last-child)::after {
+    background: color-mix(in oklab, var(--accent), var(--danger) calc(var(--level) * var(--step)));
+  }
+}
+.cell.on::after { opacity: 1; }
+.metric-label {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 4px;
+  margin-top: 3px;
+  color: var(--rail-muted, var(--muted));
+  font-size: 9px;
+  line-height: 11px;
+}
+.reading { color: var(--rail-ink, var(--ink)); font-size: 9px; font-weight: 600; }
+.action-slot {
+  padding-block: 3px 4px;
+  border-top: 1px solid var(--rail-line, var(--line));
+}
+.clean {
+  display: grid;
+  width: calc(100% + 4px);
+  margin-inline: -2px;
+  height: 28px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: var(--button-background, var(--accent-soft));
+  color: var(--button-ink, var(--danger));
+  font: 600 8.5px/11px var(--font);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.clean:not([aria-disabled="true"]):hover {
+  background: var(--accent);
+  color: var(--surface);
+}
+.clean:focus-visible { outline: 1px solid var(--danger); outline-offset: 1px; }
+.taskbar {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  height: 48px;
+  place-items: center;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+.start-mark {
+  display: grid;
+  grid-template: repeat(2, 6px) / repeat(2, 6px);
+  gap: 2px;
+}
+.start-mark i { border-radius: 1px; background: var(--muted); }
+.desktop { width: 1920px; height: 1080px; }
+.dimension {
+  position: absolute;
+  top: calc(50% - 7px);
+  right: 70px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 14px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.dimension::after { width: 30px; border-top: 1px solid var(--muted); content: ""; }
+</style>
+</head>
+<body>
+<main class="desktop wallpaper" aria-label="1920 × 1080 桌面合成">
+    <div class="taskbar" aria-hidden="true">
+      <span class="start-mark"><i></i><i></i><i></i><i></i></span>
+    </div>
+    <div class="rail" data-variant="v1-six" role="group" aria-label="常驻资源轨">
+      <p class="clip-count" data-clip-count>21 字符</p>
+      <div class="metric">
+        <div class="meter" data-meter="cpu" data-axis="vertical" data-segments="6" role="meter" aria-label="CPU使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="34">
+          <span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span><span class="cell" aria-hidden="true"></span>
+          <span class="cell" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+        </div>
+        <p class="metric-label">CPU</p>
+      </div>
+      <div class="metric">
+        <div class="meter" data-meter="mem" data-axis="vertical" data-segments="6" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="77">
+          <span class="cell" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+          <span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span><span class="cell on" aria-hidden="true"></span>
+        </div>
+        <p class="metric-label">内存</p>
+      </div>
+      <div class="action-slot">
+        <button class="clean" type="button" data-action="clean">FLICK</button>
+      </div>
+    </div>
+  <p class="dimension">50 × 214 px</p>
+</main>
+</body>
+</html>

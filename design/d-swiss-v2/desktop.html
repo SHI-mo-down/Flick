@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D1 刻度尺 · 真实尺寸桌面 | 机衡</title>
+<style>
+:root {
+  --paper: #FAF9F6;
+  --white: #FFFFFF;
+  --ink: #141414;
+  --muted: #5C5C5C;
+  --line: #E5E5E5;
+  --red: #E8452B;
+  --night: #0E0E0E;
+  --night-ink: #F2F0EB;
+  --night-line: #2A2A2A;
+  --night-muted: #ADAAA4;
+  --slice-light: #E8EEF0;
+  --slice-dark: #D6DFE4;
+  --surface: var(--white);
+  --text: var(--ink);
+  --rule: var(--line);
+  --subtle: var(--muted);
+  --fill: var(--ink);
+  --empty: var(--line);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; overflow: hidden; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 13px/1.45 "Segoe UI", "Helvetica Neue", "Microsoft YaHei UI", sans-serif;
+}
+h1, h2, h3, p, figure, dl, dd { margin: 0; }
+button { font: inherit; color: inherit; }
+button:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+[hidden] { display: none !important; }
+svg { display: block; }
+.label {
+  font-size: 10px;
+  line-height: 13px;
+  font-weight: 600;
+  letter-spacing: .24em;
+  text-transform: uppercase;
+}
+.num {
+  font-family: "Segoe UI", "Helvetica Neue", "Microsoft YaHei UI", sans-serif;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+}
+.widget {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+}
+.meter {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, var(--count)), var(--cell-w));
+  grid-auto-rows: var(--cell-h);
+  gap: var(--gap);
+  width: max-content;
+  height: max-content;
+}
+.cell {
+  display: block;
+  position: relative;
+  background: var(--empty);
+  border-radius: 0;
+}
+.cell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: var(--fill);
+}
+.cell.on::after { opacity: 1; }
+.cell.hot::after { background: var(--red); }
+.rule {
+  --cell-w: 5px;
+  --cell-h: 12px;
+  --gap: 2px;
+}
+.night {
+  --cell-w: 6px;
+  --cell-h: 14px;
+  --gap: 3px;
+  --surface: var(--night);
+  --text: var(--night-ink);
+  --rule: var(--night-line);
+  --subtle: var(--night-muted);
+  --fill: var(--night-ink);
+  --empty: var(--night-line);
+}
+.ruler {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  min-width: 0;
+  height: 12px;
+  padding-bottom: 3px;
+  color: var(--subtle);
+  font-size: 8px;
+  line-height: 8px;
+}
+.ruler::after {
+  position: absolute;
+  content: "";
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--rule);
+}
+.ruler > span:nth-child(2) { justify-self: center; }
+.ticks { position: absolute; inset: 0; pointer-events: none; }
+.ticks i { position: absolute; top: 7px; bottom: 0; width: 1px; background: var(--rule); }
+.ticks i:first-child { left: 0; }
+.ticks i:last-child { right: 0; }
+.rule .ticks i:nth-child(2) { left: 69px; }
+.rule .ticks i:nth-child(3) { left: 139px; }
+.rule .ticks i:nth-child(4) { left: 209px; }
+.night .ticks i:nth-child(2) { left: 88px; }
+.dock {
+  display: grid;
+  grid-template-columns: 29px 222px;
+  grid-template-rows: 10px repeat(2, var(--cell-h));
+  column-gap: 2px;
+  row-gap: 1px;
+  width: 260px;
+  height: 40px;
+  padding: 0 3px;
+  text-align: left;
+}
+.dock .ruler { grid-column: 2; height: 10px; padding-bottom: 2px; }
+.dock .tag { align-self: center; }
+.dock .tag, .rule-pair .tag { grid-column: 1; }
+.dock .meter { grid-column: 2; }
+.dock.night {
+  grid-template-columns: 31px 141px 29px;
+  grid-template-rows: 7px repeat(2, var(--cell-h));
+  column-gap: 4px;
+  width: 220px;
+  padding: 0 4px;
+}
+.dock.night .ruler { height: 7px; font-size: 7px; line-height: 7px; }
+.dock.night .ticks i { top: 4px; }
+.dock .readout { grid-column: 3; align-self: center; justify-self: end; font-size: 12px; line-height: 1; }
+.rule-pair {
+  display: grid;
+  grid-template-columns: 29px max-content 28px;
+  gap: 4px 3px;
+  align-items: center;
+}
+.rule-pair .ruler, .rule-pair .meter { grid-column: 2; }
+.rule-pair .meter { align-self: start; margin-top: 1px; }
+.rule-pair .readout { grid-column: 3; justify-self: end; font-size: 15px; line-height: 1; }
+.chart { margin-top: 10px; }
+.chart-head, .chart-time {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.chart-head { margin-bottom: 4px; }
+.chart-head .label, .chart-time { color: var(--subtle); }
+.chart-head strong { font-size: 11px; font-weight: 400; }
+.chart svg { width: 100%; height: 34px; }
+.chart-grid { stroke: var(--rule); }
+.chart-trace { fill: none; stroke: var(--text); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart-end { fill: var(--text); }
+.chart-time { margin-top: 2px; font-size: 9px; line-height: 11px; }
+
+.dock.rule, .rule-pair { position: relative; }
+.dock.rule::before, .rule-pair::before {
+  content: "";
+  position: absolute;
+  left: 32px;
+  top: 10px;
+  bottom: 2px;
+  width: 1px;
+  background: var(--rule);
+  pointer-events: none;
+}
+.rule-pair::before { left: 30px; top: 13px; bottom: 0; }
+
+:root {
+  --sky: #E7ECEE;
+  --cloud: #EBEEED;
+  --haze: #DAE2E5;
+  --ridge: #D0DBE0;
+  --far: #C7D4DB;
+  --taskbar: #E3E8E9;
+  --task-edge: #CFD7DA;
+  --desktop-ink: #46565E;
+  --leader: #71828B;
+}
+.desktop {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 1920px;
+  height: 1080px;
+  background:
+    linear-gradient(158deg, transparent 60%, var(--haze) 88%, var(--ridge)),
+    radial-gradient(ellipse at 24% -22%, var(--cloud) 11%, transparent 68%),
+    linear-gradient(151deg, var(--sky) 0%, var(--haze) 45%, var(--ridge) 69%, var(--far) 100%);
+}
+.grain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: .07;
+  pointer-events: none;
+}
+.shortcuts {
+  position: absolute;
+  top: 22px;
+  left: 15px;
+  display: grid;
+  gap: 19px;
+  width: 70px;
+  color: var(--desktop-ink);
+  font-size: 11px;
+}
+.shortcut { display: grid; justify-items: center; gap: 3px; }
+.shortcut svg { width: 28px; height: 28px; }
+.desktop-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.taskbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  color: var(--desktop-ink);
+  background: var(--taskbar);
+  border-top: 1px solid var(--task-edge);
+}
+.task-apps { display: flex; align-items: center; gap: 16px; }
+.task-apps svg { width: 20px; height: 20px; padding: 1px; }
+.task-apps .start { fill: currentColor; }
+.tray {
+  position: absolute;
+  right: 24px;
+  bottom: 5px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 11px;
+  line-height: 14px;
+}
+.tray svg { width: 13px; height: 13px; }
+.dock-position { position: absolute; right: 24px; bottom: 64px; }
+.monitor {
+  position: absolute;
+  right: 24px;
+  bottom: 112px;
+  width: 320px;
+  height: 420px;
+  padding: 14px 15px;
+}
+.panel-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 27px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rule);
+}
+.panel-top h2 { font-size: 13px; font-weight: 600; }
+.panel-top time, .close-panel { color: var(--subtle); }
+.panel-top time { margin-left: auto; font-size: 11px; }
+.close-panel {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.close-panel svg { width: 14px; height: 14px; }
+.reading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  height: 46px;
+  margin: 9px 0 8px;
+}
+.reading .label { color: var(--subtle); white-space: nowrap; }
+.amount { display: flex; align-items: baseline; white-space: nowrap; line-height: 40px; }
+.amount b { font-size: 39px; font-weight: inherit; }
+.amount small { margin-left: 3px; color: var(--subtle); font-size: 13px; line-height: 16px; }
+.monitor .chart { margin-top: 14px; }
+.monitor .chart svg { height: 50px; }
+.purge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 31px;
+  margin-top: 11px;
+  padding: 0 9px;
+  background: var(--surface);
+  border: 1px solid var(--red);
+  border-radius: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+.purge .arrow { width: 14px; height: 14px; color: var(--red); }
+button.purge { cursor: pointer; }
+button.purge:hover { background: var(--paper); }
+.history { margin-top: 11px; }
+.history h3 { margin-bottom: 3px; color: var(--subtle); }
+.history-row {
+  display: grid;
+  align-items: start;
+  grid-template-columns: 51px 1fr;
+  gap: 7px;
+  min-height: 24px;
+  padding: 4px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 11px;
+  line-height: 15px;
+}
+.history-row .label { color: var(--subtle); }
+.history-row small { display: block; color: var(--subtle); font-size: 10px; line-height: 12px; }
+.clip-toast {
+  position: absolute;
+  display: grid;
+  align-content: center;
+  width: 264px;
+  height: 64px;
+  padding: 6px 11px;
+}
+.clip-meta { display: flex; justify-content: space-between; align-items: baseline; }
+.clip-meta time, .clip-toast small { color: var(--subtle); font-size: 10px; line-height: 12px; }
+.clip-toast .message { margin: 1px 0; font-size: 16px; line-height: 20px; }
+
+body { width: 1920px; height: 1080px; }
+.clip-toast { right: 364px; bottom: 380px; }
+.dimension {
+  position: absolute;
+  color: var(--desktop-ink);
+  font-size: 10px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+.dimension::before { content: ""; position: absolute; background: var(--leader); }
+.dim-panel { right: 30px; bottom: 549px; }
+.dim-panel::before, .dim-toast::before { right: 16px; top: 16px; width: 1px; height: 15px; }
+.dim-toast { right: 370px; bottom: 461px; }
+.dim-dock { right: 325px; bottom: 77px; }
+.dim-dock::before { left: calc(100% + 6px); top: 7px; width: 31px; height: 1px; }
+</style>
+</head>
+<body>
+<main class="desktop" data-variant="d1-rule" aria-label="1920×1080 桌面，D1 原尺寸合成">
+  <svg class="grain" aria-hidden="true"><filter id="paper-grain"><feTurbulence type="fractalNoise" baseFrequency=".88" numOctaves="2" seed="7" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(#paper-grain)"/></svg>
+  <div class="shortcuts" aria-hidden="true">
+  <div class="shortcut">
+    <svg class="desktop-icon" viewBox="0 0 28 28"><path d="M7 8h14m-12 0 1 15h8l1-15m-7 3 .3 8m3.7-8-.3 8M11 8V5h6v3"/></svg><span>回收站</span>
+  </div>
+  <div class="shortcut">
+    <svg class="desktop-icon" viewBox="0 0 28 28"><path d="M4.5 9V6.5h7l2.5 2.5h9.5v13H4.5zM4.5 12h19"/></svg><span>文档</span>
+  </div>
+</div>
+  <div class="taskbar" aria-label="桌面任务栏">
+  <div class="task-apps" aria-hidden="true">
+    <svg class="start" viewBox="0 0 20 20"><path d="M2 2h7v7H2zM11 2h7v7h-7zM2 11h7v7H2zM11 11h7v7h-7z"/></svg>
+    <svg class="desktop-icon" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5"/><path d="m12 12 4.5 4.5"/></svg>
+    <svg class="desktop-icon" viewBox="0 0 20 20"><path d="M2 5h6l2 2h8v9H2zM2 9h16"/></svg>
+    <svg class="desktop-icon" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="1"/><path d="m6 8 2 2-2 2m4 0h4"/></svg>
+  </div>
+  <div class="tray">
+    <svg class="desktop-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6a9 9 0 0 1 12 0M4 8.5a6 6 0 0 1 8 0M6 11a3 3 0 0 1 4 0M8 13h.01"/></svg>
+    <svg class="desktop-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2zM11 5a4.2 4.2 0 0 1 0 6m1.8-8a6.7 6.7 0 0 1 0 10"/></svg>
+    <time class="num" datetime="14:32">14:32</time>
+  </div>
+</div>
+  <section class="widget monitor rule" id="monitor" aria-labelledby="monitor-title" data-state="expand">
+  <header class="panel-top">
+    <h2 id="monitor-title">机衡</h2><time class="num" datetime="14:32">14:32</time>
+  </header>
+  <div class="reading">
+    <span class="label">已用内存</span>
+    <p class="amount num"><b id="memory-amount">12.4</b><small>/ 16.0 GB</small></p>
+  </div>
+  <div class="rule-pair">
+  <span class="ruler num" aria-hidden="true"><span>0</span><span>50</span><span>100</span><span class="ticks"><i></i><i></i><i></i><i></i><i></i></span></span>
+  <span class="label tag">CPU</span>
+  <span class="meter" data-meter="cpu" style="--count:32" role="meter" aria-label="CPU 使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="34">
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+    <i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+    <i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+  </span>
+  <span class="num readout" data-reading="cpu">34%</span>
+  <span class="label tag">MEM</span>
+  <span class="meter" data-meter="mem" style="--count:32" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="77">
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell on"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+  </span>
+  <span class="num readout" data-reading="mem">77%</span>
+</div>
+  <figure class="chart">
+  <figcaption class="chart-head"><strong>24 小时 CPU</strong><span class="label">24 H</span></figcaption>
+  <svg viewBox="0 0 286 44" preserveAspectRatio="none" role="img" aria-label="24 小时 CPU 使用率示例折线，当前 34%">
+    <path class="chart-grid" d="M0 .5H286 M0 21.5H286 M0 43.5H286 M.5 0V44 M72.5 0V44 M143.5 0V44 M215.5 0V44 M285.5 0V44"/>
+    <polyline class="chart-trace" points="1,30 13,28 23,29 34,24 45,31 56,29 67,23 78,30 90,25 101,34 111,35 123,31 134,36 144,35 156,32 167,35 178,24 188,27 199,19 210,28 221,23 232,28 243,21 254,27 266,24 276,32 285,29"/>
+    <circle class="chart-end" cx="284.5" cy="29" r="1.5"/>
+  </svg>
+  <p class="chart-time num"><span>昨日 14:32</span><span>今日 14:32</span></p>
+</figure>
+  <div class="purge">清理内存<svg class="arrow desktop-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9m-3-3 3 3-3 3"/></svg></div>
+  <section class="history" aria-label="剪贴板记录">
+  <h3 class="label">剪贴板</h3>
+  <div class="history-row"><span class="label">Text</span><span>已复制 1,284 字</span></div>
+  <div class="history-row"><span class="label">Files</span><span>已复制 3 个文件 · 12.4 MB<small>1 个 PDF、2 个 PNG</small></span></div>
+  <div class="history-row"><span class="label">Image</span><span>已复制图片 1920×1080</span></div>
+</section>
+</section>
+  <aside class="widget clip-toast" aria-label="剪贴板通知" data-state="clip">
+  <header class="clip-meta"><span class="label">剪贴板</span><time class="num" datetime="14:32">14:32</time></header>
+  <p class="message num">已复制 3 个文件 · 12.4 MB</p>
+  <small>1 个 PDF、2 个 PNG</small>
+</aside>
+  <div class="dock-position" data-state="idle"><div class="widget dock rule">
+  <span class="ruler num" aria-hidden="true"><span>0</span><span>50</span><span>100</span><span class="ticks"><i></i><i></i><i></i><i></i><i></i></span></span>
+  <span class="label tag">CPU</span>
+  <span class="meter" data-meter="cpu" style="--count:32" role="meter" aria-label="CPU 使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="34">
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+    <i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+    <i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+  </span>
+  <span class="label tag">MEM</span>
+  <span class="meter" data-meter="mem" style="--count:32" role="meter" aria-label="内存使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="77">
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i><i class="cell on"></i>
+    <i class="cell on"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i><i class="cell"></i>
+  </span>
+</div></div>
+  <p class="dimension dim-panel num">展开面板　320×420</p>
+  <p class="dimension dim-toast num">剪贴板提示　264×64</p>
+  <p class="dimension dim-dock num">常驻条　260×40</p>
+</main>
+</body>
+</html>
