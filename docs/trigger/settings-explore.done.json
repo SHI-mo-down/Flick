@@ -1,0 +1,56 @@
+{
+  "task_id": "settings-explore",
+  "fired_at": "2026-12-06T14:13:36.604Z",
+  "checks": 22,
+  "probes": [
+    "design/settings/settings-a.html",
+    "design/settings/settings-b.html",
+    "design/settings/settings-c.html",
+    "design/settings/motion.html"
+  ],
+  "artifacts": [
+    {
+      "html": "design/settings/settings-a.html",
+      "png": "assets/shots/s-a.png",
+      "viewport": [
+        1280,
+        900
+      ],
+      "dsf": 2
+    },
+    {
+      "html": "design/settings/settings-b.html",
+      "png": "assets/shots/s-b.png",
+      "viewport": [
+        1280,
+        900
+      ],
+      "dsf": 2
+    },
+    {
+      "html": "design/settings/settings-c.html",
+      "png": "assets/shots/s-c.png",
+      "viewport": [
+        1280,
+        900
+      ],
+      "dsf": 2
+    },
+    {
+      "html": "design/settings/motion.html",
+      "png": "assets/shots/s-motion.png",
+      "viewport": [
+        1280,
+        900
+      ],
+      "dsf": 2
+    }
+  ],
+  "screenshots_sha256": {
+    "设置页 A": "1e32a927c345291d27fd57bb85ef94e8a35d788eff4dcd78ac92435c98718108",
+    "设置页 B": "e29b62267196d4a649ef169548e3ad756d0f7dc6b3cc2a47738e0b454b2276ce",
+    "设置页 C": "de7fca70a22998239e18f53e3d94bcbb726dde50e5d5451a620f61d37ba59949",
+    "动效分镜": "4257e14f586d405265b62fcafba5f70a8f60ef869967b233c7ba7ceeb732d310"
+  },
+  "script": "scripts/qa/fire.mjs"
+}
