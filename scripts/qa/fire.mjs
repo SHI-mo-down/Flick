@@ -134,6 +134,67 @@ const TASKS = {
     segments: [6, 8],            // 每个变体的格数只能是 6 或 8
     forbid: ['data-state="expand"'],   // 本轮明确不做展开页
   },
+
+  // ---------------------------------------------------------------- v5：拖动 / 中央触发 / 设置页 的交互探索
+  'settings-explore': {
+    pages: [
+      {
+        html: 'design/settings/settings-a.html', shot: 'assets/shots/s-a.png',
+        w: 1280, h: 900, dsf: 2, label: '设置页 A',
+        states: ['dragging', 'zone', 'zone-hot', 'settings'],
+        controls: ['autostart', 'clipboard', 'quit'],
+      },
+      {
+        html: 'design/settings/settings-b.html', shot: 'assets/shots/s-b.png',
+        w: 1280, h: 900, dsf: 2, label: '设置页 B',
+        states: ['dragging', 'zone', 'zone-hot', 'settings'],
+        controls: ['autostart', 'clipboard', 'quit'],
+      },
+      {
+        html: 'design/settings/settings-c.html', shot: 'assets/shots/s-c.png',
+        w: 1280, h: 900, dsf: 2, label: '设置页 C',
+        states: ['dragging', 'zone', 'zone-hot', 'settings'],
+        controls: ['autostart', 'clipboard', 'quit'],
+      },
+      {
+        html: 'design/settings/motion.html', shot: 'assets/shots/s-motion.png',
+        w: 1280, h: 900, dsf: 2, label: '动效分镜',
+        states: ['dragging', 'zone', 'zone-hot', 'settings'],
+      },
+    ],
+    extras: [],
+    distinct: true,
+    report: 'docs/09-交互设计探索.md',
+    palette: ['#D97757', '#FAF9F5'],
+  },
+
+  // ---------------------------------------------------------------- v1.1：拖动 / 热区 / 设置页 / 自启
+  'settings-impl': {
+    kind: 'code',
+    project: 'src/Flick.App',
+    files: [
+      'src/Flick.App/HotZoneWindow.xaml',
+      'src/Flick.App/HotZoneWindow.xaml.cs',
+      'src/Flick.App/SettingsWindow.xaml',
+      'src/Flick.App/SettingsWindow.xaml.cs',
+      'src/Flick.App/Services/AutoStart.cs',
+      'src/Flick.App/Services/AppSettings.cs',
+      'docs/11-v1.1-实现说明.md',
+    ],
+    contains: [
+      ['src/Flick.App/SettingsWindow.xaml', 'AutostartToggle', '设置页缺少开机自启开关'],
+      ['src/Flick.App/SettingsWindow.xaml', 'ClipboardToggle', '设置页缺少剪贴板开关'],
+      ['src/Flick.App/SettingsWindow.xaml', 'QuitButton', '设置页缺少退出按钮'],
+      ['src/Flick.App/SettingsWindow.xaml', '#D97757', '设置页没用珊瑚橘'],
+      ['src/Flick.App/SettingsWindow.xaml', '#FAF9F5', '设置页没用纸色底'],
+      ['src/Flick.App/Services/AutoStart.cs', 'CurrentVersion', '自启没写注册表 Run 键'],
+      ['src/Flick.App/Services/AutoStart.cs', 'Run', '自启没写注册表 Run 键'],
+      ['src/Flick.App/Services/AppSettings.cs', 'AppData', '设置没存到 %APPDATA%'],
+      ['src/Flick.App/MainWindow.xaml.cs', '设置', '右键菜单里没有「设置」入口'],
+    ],
+    build: 'src/Flick.App',
+    artifact: 'src/Flick.App/bin/Release/net10.0-windows/Flick.exe',
+  },
 };
 
 // ------------------------------------------------------------------ 基础工具
@@ -225,6 +286,12 @@ function checkHtml(rel, spec) {
       bad(`${rel} 缺少 data-variant="${v}"`); return null;
     }
   }
+  for (const c of spec.controls || []) {
+    if (!new RegExp(`data-control\\s*=\\s*["']${c}["']`, 'i').test(src)) {
+      bad(`${rel} 设置页缺少控件 data-control="${c}"`); return null;
+    }
+  }
+  if (spec.controls) ok(`${rel} 设置控件齐全 (${spec.controls.join(', ')})`);
   if (spec.variants && task.meterRequirement) {
     // 每个变体区块内必须有 CPU 与内存两条方块进度条
     const cpu = (src.match(/data-meter\s*=\s*["']cpu["']/gi) || []).length;
@@ -294,6 +361,61 @@ for (const p of probes) {
 const browser = findBrowser();
 if (!browser) bad('找不到 Chrome / Edge，无法做渲染探针');
 else ok(`浏览器: ${browser}`);
+
+// ------------------------------------------------------------------ 代码类任务
+if (task.kind === 'code') {
+  for (const f of task.files) {
+    if (!fs.existsSync(P(f))) bad(`缺少文件: ${f}`);
+    else ok(`文件存在: ${f}`);
+  }
+
+  for (const [file, needle, msg] of task.contains) {
+    if (!fs.existsSync(P(file))) { bad(`${msg}（${file} 不存在）`); continue; }
+    const src = fs.readFileSync(P(file), 'utf8');
+    if (!src.includes(needle)) bad(`${msg}：${file} 里找不到 «${needle}»`);
+    else ok(`${path.basename(file)} 含 «${needle}»`);
+  }
+
+  if (task.build) {
+    console.log(`\n  构建 ${task.build} …`);
+    try {
+      execFileSync('dotnet', ['build', '-c', 'Release', '-v', 'q', '--nologo'],
+        { cwd: P(task.build), stdio: 'pipe', timeout: 300000 });
+      ok('dotnet build 通过（0 错误）');
+    } catch (e) {
+      const out = String(e.stdout || '') + String(e.stderr || '');
+      bad('dotnet build 失败：\n' + out.split('\n').filter((l) => /error|错误/i.test(l)).slice(0, 6).join('\n'));
+    }
+  }
+
+  if (task.artifact) {
+    if (!fs.existsSync(P(task.artifact))) bad(`编译产物不存在: ${task.artifact}`);
+    else ok(`编译产物存在: ${task.artifact}`);
+  }
+
+  console.log('\n' + '-'.repeat(52));
+  if (errors.length) {
+    console.log(`TRIGGER_NOT_FIRED  失败 ${errors.length} 项 / 共 ${checks} 项检查`);
+    for (const e of errors) console.log('  - ' + e);
+    process.exit(1);
+  }
+  const receipt = {
+    task_id: taskId,
+    fired_at: new Date().toISOString(),
+    checks,
+    probes,
+    kind: 'code',
+    build: task.build,
+    artifact: task.artifact,
+    script: 'scripts/qa/fire.mjs',
+  };
+  const outRel = `docs/trigger/${taskId}.done.json`;
+  fs.mkdirSync(P('docs/trigger'), { recursive: true });
+  fs.writeFileSync(P(outRel), JSON.stringify(receipt, null, 2), 'utf8');
+  console.log(`全部 ${checks} 项检查通过`);
+  console.log(`TRIGGER_FIRED ${outRel}`);
+  process.exit(0);
+}
 
 const hashes = [];
 

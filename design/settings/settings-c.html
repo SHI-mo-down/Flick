@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FLICK 设置探索 · C 顶部状态摘要</title>
+<style>
+:root {
+  --paper: #FAF9F5;
+  --surface: #FFFFFF;
+  --sunken: #F0EEE6;
+  --ink: #1F1E1D;
+  --muted: #6E6B64;
+  --line: #E8E3D9;
+  --accent: #D97757;
+  --danger: #B23A2E;
+  --accent-soft: #F3E2D9;
+  --accent-ink: #883D29;
+  --clay-wash: #F6EBE4;
+  --off: #B2AA9E;
+  --toggle-on: #A95138;
+  --wall-light: #F5F1E8;
+  --wall-dark: #EDE7DA;
+  --fill-2: #D16B4F;
+  --fill-3: #CA5F46;
+  --fill-4: #C2533E;
+  --fill-5: #BA4736;
+  --border-zone: #AB806D;
+  --zone-idle: rgb(250 249 245 / .44);
+  --zone-hot: rgb(243 226 217 / .68);
+  --halo: rgb(217 119 87 / .25);
+  --rail-shadow: 0 3px 12px rgb(56 43 33 / .13);
+  --lift-shadow: 0 10px 22px rgb(56 43 33 / .24);
+  --card-shadow: 0 12px 32px rgb(56 43 33 / .13), 0 2px 6px rgb(56 43 33 / .06);
+  --out: cubic-bezier(.2, .8, .2, 1);
+  --in: cubic-bezier(.4, 0, 1, 1);
+  --font: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; overflow: hidden; }
+body { background: var(--paper); color: var(--ink); font: 14px/1.45 var(--font); }
+h1, h2, h3, p, figure { margin: 0; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+button:focus-visible, input:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 3px;
+}
+[hidden] { display: none !important; }
+
+.board {
+  width: 1280px;
+  height: 900px;
+  margin-inline: auto;
+  padding: 40px 48px 28px;
+  display: grid;
+  grid-template-rows: 104px 1fr 28px;
+  gap: 18px;
+}
+.board-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.context { color: var(--accent-ink); font-size: 13px; font-weight: 650; }
+.board-head h1 { margin: 2px 0 4px; font-size: 38px; line-height: 1.18; font-weight: 650; }
+.lede, .board-foot { color: var(--muted); }
+.board-foot { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+.board-foot strong { color: var(--ink); font-weight: 650; }
+.wallpaper { background: linear-gradient(135deg, var(--wall-light), var(--wall-dark)); }
+.scene {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.scene-head {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  height: 58px;
+  padding: 17px 17px 0;
+  background: var(--paper);
+}
+.scene-head h2 { font-size: 16px; font-weight: 650; white-space: nowrap; }
+.scene-head p { color: var(--muted); font-size: 12px; }
+.step-number {
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.desk { position: absolute; inset: 58px 0 0; }
+.workarea { position: absolute; inset: 0 0 18px; }
+.taskbar {
+  position: absolute;
+  inset: auto 0 0;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+.start-mark { display: grid; grid-template: repeat(2, 3px) / repeat(2, 3px); gap: 1px; }
+.start-mark i { border-radius: 1px; background: var(--muted); }
+
+.rail {
+  position: absolute;
+  top: 50%;
+  right: 20px;
+  width: 50px;
+  height: 214px;
+  padding: 0 4px;
+  border-radius: 11px;
+  background: var(--surface);
+  box-shadow: var(--rail-shadow);
+  text-align: center;
+  transform: translateY(-50%);
+}
+.rail.lifted {
+  box-shadow: var(--lift-shadow);
+  transform: translateY(-50%) scale(1.03);
+}
+.clip-count {
+  display: grid;
+  height: 22px;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 600;
+}
+.metric { height: 78px; padding-block: 3px 1px; border-top: 1px solid var(--line); }
+.meter { display: grid; grid-template-rows: repeat(6, 7px); gap: 3px; }
+.meter i { border-radius: 2px; background: var(--sunken); }
+.meter .on { background: var(--fill); }
+.meter i:nth-child(1) { --fill: var(--danger); }
+.meter i:nth-child(2) { --fill: var(--fill-5); }
+.meter i:nth-child(3) { --fill: var(--fill-4); }
+.meter i:nth-child(4) { --fill: var(--fill-3); }
+.meter i:nth-child(5) { --fill: var(--fill-2); }
+.meter i:nth-child(6) { --fill: var(--accent); }
+.metric-label { color: var(--muted); font-size: 9px; line-height: 13px; }
+.clean {
+  display: grid;
+  height: 28px;
+  margin: 3px -2px 4px;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--danger);
+  font-size: 8.5px;
+  font-weight: 650;
+}
+
+.target {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 224px;
+  height: 232px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  border: 1px dashed var(--border-zone);
+  border-radius: 16px;
+  background: var(--zone-idle);
+  color: var(--accent-ink);
+  transform: translate(-50%, -50%);
+}
+.target strong { font-weight: 650; }
+.target small { font-size: 11px; color: var(--muted); }
+.target.hot {
+  justify-items: start;
+  padding-left: 15px;
+  border: 2px solid var(--accent);
+  background: var(--zone-hot);
+  box-shadow: 0 0 0 4px var(--halo), 0 0 22px var(--halo);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.cursor {
+  position: absolute;
+  z-index: 3;
+  width: 16px;
+  height: 22px;
+  background: var(--ink);
+  clip-path: polygon(0 0, 100% 65%, 64% 67%, 82% 91%, 61% 100%, 43% 74%, 22% 99%);
+}
+.cursor::after {
+  position: absolute;
+  inset: 3px 3px 3px 3px;
+  background: var(--surface);
+  clip-path: polygon(0 0, 100% 65%, 59% 62%, 88% 100%, 43% 66%, 25% 99%);
+  content: "";
+}
+
+.settings-card {
+  position: relative;
+  width: 320px;
+  height: 420px;
+  display: flex;
+  flex-direction: column;
+  padding: 19px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: var(--card-shadow);
+}
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 34px;
+  gap: 8px;
+}
+.card-head h3 { font-size: 21px; line-height: 1.2; font-weight: 650; }
+.icon-button {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--sunken);
+  color: var(--ink);
+}
+.icon-button::before, .icon-button::after {
+  position: absolute;
+  inset: 14px 8px auto;
+  border-top: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  content: "";
+}
+.icon-button::after { transform: rotate(-45deg); }
+.pref {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 55px;
+  cursor: pointer;
+}
+.pref-copy { display: grid; gap: 2px; margin-right: auto; }
+.pref-copy strong { font-weight: 650; }
+.pref-copy small, .scope, .version { color: var(--muted); font-size: 12px; }
+.pref input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.switch {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  flex: 0 0 auto;
+  border-radius: 11px;
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--off);
+  transition: background-color 160ms var(--out), box-shadow 160ms var(--out);
+}
+.switch::after {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--muted);
+  content: "";
+  transition: transform 160ms var(--out), background-color 160ms var(--out);
+}
+.pref input:checked + .switch { background: var(--toggle-on); box-shadow: none; }
+.pref input:checked + .switch::after { background: var(--surface); transform: translateX(16px); }
+.pref input:focus-visible + .switch { outline: 2px solid var(--accent-ink); outline-offset: 3px; }
+.action {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--sunken);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.action.quit { background: var(--clay-wash); color: var(--danger); }
+.action:hover:enabled, .icon-button:hover:enabled { background: var(--accent-soft); }
+.action, .icon-button { transition: transform 80ms var(--out), background-color 80ms var(--out); }
+.action:active:enabled, .icon-button:active:enabled { transform: scale(.98); background: var(--accent-soft); }
+.version { white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  .pref .switch, .pref .switch::after, .action, .icon-button { transition: none; }
+  .action:active:enabled, .icon-button:active:enabled { transform: none; }
+}
+
+.studies { display: grid; grid-template-columns: 692px 1fr; gap: 22px; min-height: 0; }
+.states {
+  display: grid;
+  grid-template-columns: 294px 1fr;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.scene[data-state="zone-hot"] { grid-column: 1 / -1; }
+[data-state="dragging"] .rail { right: 68px; }
+[data-state="dragging"] .cursor { top: 52%; right: 91px; }
+[data-state="zone"] .cursor { top: 52%; right: 42px; }
+[data-state="zone-hot"] .rail { right: calc(50% - 25px); }
+[data-state="zone-hot"] .cursor { top: 52%; left: calc(50% + 5px); }
+.scene[data-state="settings"] .scene-head p { margin-left: auto; }
+.settings-workarea { display: grid; place-items: center; }
+.settings-workarea .rail { right: 20px; }
+.settings-card { z-index: 1; }
+.settings-card.is-closing { animation: close-card 160ms var(--in) forwards; }
+@keyframes close-card {
+  to { opacity: 0; transform: translateY(4px) scale(.98); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-card.is-closing { animation: none; }
+}
+.preview-status {
+  position: absolute;
+  bottom: 21px;
+  inset-inline: 10px;
+  min-height: 18px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 12px;
+}
+.preview-closed { text-align: center; }
+.preview-closed .action { margin-top: 10px; border: 1px solid var(--line); background: var(--paper); }
+
+.settings-card { padding: 0 19px 15px; overflow: hidden; }
+.status-head { margin-inline: -19px; padding: 14px 19px 15px; background: var(--clay-wash); }
+.status-head .icon-button { background: var(--paper); }
+.readings { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 10px; }
+.readings > div { display: grid; grid-template-columns: auto auto; align-items: baseline; gap: 3px; }
+.readings span { color: var(--accent-ink); font-size: 12px; }
+.readings strong { justify-self: end; font-size: 21px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.status-bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--accent-soft); }
+.status-bar::before { display: block; width: var(--reading); height: 100%; border-radius: inherit; background: var(--accent); content: ""; }
+.status-bar.cpu { --reading: 34%; }
+.status-bar.mem { --reading: 77%; }
+.status-prefs { margin-top: 6px; }
+.status-prefs .pref { min-height: 54px; border-bottom: 1px solid var(--line); }
+.status-clean { padding-block: 12px 8px; }
+.card-foot { display: grid; gap: 9px; margin-top: auto; }
+.status-actions { display: flex; gap: 8px; }
+.status-actions .action { flex: 1; }
+.card-foot .version { text-align: right; }
+</style>
+</head>
+<body>
+<main class="board">
+  <header class="board-head">
+    <div>
+      <p class="context">FLICK 设置探索 · 方案 C</p>
+      <h1>顶部状态摘要</h1>
+      <p class="lede">把 CPU 和内存读数放在卡片顶部，打开设置时也能查看。</p>
+    </div>
+  </header>
+  <div class="studies">
+    <div class="states">
+      <section class="scene" data-state="dragging" aria-labelledby="dragging-title">
+        <header class="scene-head">
+          <span class="step-number">01</span><h2 id="dragging-title">拖起竖轨</h2><p>越过 6 DIP 后跟手。</p>
+        </header>
+        <div class="desk wallpaper">
+          <div class="workarea">
+            <div class="rail lifted" aria-label="FLICK 竖轨" role="group">
+          <p class="clip-count">21 字符</p>
+          <div class="metric">
+            <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i class="on"></i><i class="on"></i></div>
+            <p class="metric-label" aria-label="CPU 使用率 34%">CPU</p>
+          </div>
+          <div class="metric">
+            <div class="meter" aria-hidden="true"><i></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+            <p class="metric-label" aria-label="内存使用率 77%">内存</p>
+          </div>
+          <span class="clean">FLICK</span>
+        </div>
+            <span class="cursor" aria-hidden="true"></span>
+          </div>
+          <div class="taskbar" aria-hidden="true"><span class="start-mark"><i></i><i></i><i></i><i></i></span></div>
+        </div>
+      </section>
+      <section class="scene" data-state="zone" aria-labelledby="zone-title">
+        <header class="scene-head">
+          <span class="step-number">02</span><h2 id="zone-title">热区出现</h2><p>拖向桌面中央。</p>
+        </header>
+        <div class="desk wallpaper">
+          <div class="workarea">
+            <div class="target"><strong>拖到这里</strong><small>松开打开设置</small></div>
+            <div class="rail lifted" aria-label="FLICK 竖轨" role="group">
+          <p class="clip-count">21 字符</p>
+          <div class="metric">
+            <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i class="on"></i><i class="on"></i></div>
+            <p class="metric-label" aria-label="CPU 使用率 34%">CPU</p>
+          </div>
+          <div class="metric">
+            <div class="meter" aria-hidden="true"><i></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+            <p class="metric-label" aria-label="内存使用率 77%">内存</p>
+          </div>
+          <span class="clean">FLICK</span>
+        </div>
+            <span class="cursor" aria-hidden="true"></span>
+          </div>
+          <div class="taskbar" aria-hidden="true"><span class="start-mark"><i></i><i></i><i></i><i></i></span></div>
+        </div>
+      </section>
+      <section class="scene" data-state="zone-hot" aria-labelledby="zone-hot-title">
+        <header class="scene-head">
+          <span class="step-number">03</span><h2 id="zone-hot-title">进入热区</h2><p>边框亮起，松手打开设置。</p>
+        </header>
+        <div class="desk wallpaper">
+          <div class="workarea">
+            <div class="target hot"><strong>松开<br>打开设置</strong></div>
+            <div class="rail lifted" aria-label="FLICK 竖轨" role="group">
+          <p class="clip-count">21 字符</p>
+          <div class="metric">
+            <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i class="on"></i><i class="on"></i></div>
+            <p class="metric-label" aria-label="CPU 使用率 34%">CPU</p>
+          </div>
+          <div class="metric">
+            <div class="meter" aria-hidden="true"><i></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+            <p class="metric-label" aria-label="内存使用率 77%">内存</p>
+          </div>
+          <span class="clean">FLICK</span>
+        </div>
+            <span class="cursor" aria-hidden="true"></span>
+          </div>
+          <div class="taskbar" aria-hidden="true"><span class="start-mark"><i></i><i></i><i></i><i></i></span></div>
+        </div>
+      </section>
+    </div>
+    <section class="scene" data-state="settings" aria-labelledby="settings-title">
+      <header class="scene-head">
+        <span class="step-number">04</span><h2 id="settings-title">设置展开</h2><p>320 × 420 · 1:1</p>
+      </header>
+      <div class="desk wallpaper">
+        <div class="workarea settings-workarea">
+          <div class="rail" aria-label="FLICK 竖轨" role="group">
+          <p class="clip-count">21 字符</p>
+          <div class="metric">
+            <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i class="on"></i><i class="on"></i></div>
+            <p class="metric-label" aria-label="CPU 使用率 34%">CPU</p>
+          </div>
+          <div class="metric">
+            <div class="meter" aria-hidden="true"><i></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+            <p class="metric-label" aria-label="内存使用率 77%">内存</p>
+          </div>
+          <span class="clean">FLICK</span>
+        </div>
+          <article class="settings-card" aria-labelledby="card-title">
+          <div class="status-head">
+            <header class="card-head"><h3 id="card-title">设置</h3><button class="icon-button" type="button" data-preview="close" aria-label="关闭设置" disabled></button></header>
+            <div class="readings" aria-label="当前资源占用示意">
+              <div><span>CPU</span><strong>34%</strong><span class="status-bar cpu" aria-hidden="true"></span></div>
+              <div><span>内存</span><strong>77%</strong><span class="status-bar mem" aria-hidden="true"></span></div>
+            </div>
+          </div>
+          <div class="status-prefs">
+            <label class="pref">
+              <span class="pref-copy"><strong id="autostart-label">开机自启</strong><small id="autostart-help">登录 Windows 后启动 FLICK</small></span>
+              <input type="checkbox" role="switch" data-control="autostart" aria-labelledby="autostart-label" aria-describedby="autostart-help">
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+            <label class="pref">
+              <span class="pref-copy"><strong id="clipboard-label">剪贴板提示</strong><small id="clipboard-help">在竖轨显示剪贴板摘要</small></span>
+              <input type="checkbox" role="switch" data-control="clipboard" aria-labelledby="clipboard-label" aria-describedby="clipboard-help" checked>
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+          </div>
+          <div class="status-clean"><p class="scope">只清理当前用户的后台进程。<br>不会动前台进程和系统进程。</p></div>
+          <footer class="card-foot">
+            <div class="status-actions"><button class="action" type="button" data-preview="release" disabled>释放自身内存</button><button class="action quit" type="button" data-control="quit" disabled>退出 FLICK</button></div>
+            <span class="version">FLICK 0.1.0</span>
+          </footer>
+          </article>
+          <div class="preview-closed" hidden>
+            <p>设置已关闭</p>
+            <button class="action" type="button">重新打开预览</button>
+          </div>
+          <p class="preview-status" role="status"></p>
+        </div>
+        <div class="taskbar" aria-hidden="true"><span class="start-mark"><i></i><i></i><i></i><i></i></span></div>
+      </div>
+    </section>
+  </div>
+  <footer class="board-foot">
+    <p><strong>另一种打开方式</strong>　右键竖轨，选择「设置」。</p>
+    <p>设置项和操作紧接在资源读数下方。</p>
+  </footer>
+</main>
+<script>
+  const settingsScene = document.querySelector('[data-state="settings"]');
+  const card = settingsScene.querySelector('.settings-card');
+  const rail = settingsScene.querySelector('.rail');
+  const closed = settingsScene.querySelector('.preview-closed');
+  const closedMessage = closed.querySelector('p');
+  const reopen = closed.querySelector('button');
+  const status = settingsScene.querySelector('.preview-status');
+  const close = card.querySelector('[data-preview="close"]');
+  const quit = card.querySelector('[data-control="quit"]');
+  const release = card.querySelector('[data-preview="release"]');
+  const clipboard = card.querySelector('[data-control="clipboard"]');
+  const clipboardLabel = rail.querySelector('.clip-count');
+  const sampleSummary = clipboardLabel.textContent;
+  clipboard.addEventListener('change', () => {
+    clipboardLabel.textContent = clipboard.checked ? sampleSummary : '—';
+  });
+
+  async function dismiss(exited) {
+    if (card.classList.contains('is-closing')) return;
+    card.classList.add('is-closing');
+    await Promise.allSettled(card.getAnimations().map(animation => animation.finished));
+    card.hidden = true;
+    card.classList.remove('is-closing');
+    rail.hidden = exited;
+    status.textContent = '';
+    closedMessage.textContent = exited ? '已退出 FLICK（原型演示）' : '设置已关闭';
+    closed.hidden = false;
+    reopen.focus();
+  }
+
+  close.disabled = quit.disabled = release.disabled = false;
+  close.addEventListener('click', () => dismiss(false));
+  quit.addEventListener('click', () => dismiss(true));
+  release.addEventListener('click', () => {
+    status.textContent = '已演示「释放自身内存」操作';
+  });
+  settingsScene.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !card.hidden) dismiss(false);
+  });
+  reopen.addEventListener('click', () => {
+    closed.hidden = true;
+    rail.hidden = false;
+    card.hidden = false;
+    close.focus();
+  });
+</script>
+</body>
+</html>
