@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN" data-settings-refine="1">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FLICK 设置页参考稿</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #FAF9F5;
+      --white: #FFFFFF;
+      --accent: #D97757;
+      --ink: #1F1E1D;
+      --muted: #6E6B64;
+      --line: #E8E3D9;
+      font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+      color: var(--ink);
+      background: var(--line);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(824px, calc(100% - 32px)); margin: 40px auto; }
+    h1, h2, p, figure { margin: 0; }
+    h1 { font-size: 28px; line-height: 36px; font-weight: 600; }
+    h2 { font-size: 13px; line-height: 20px; font-weight: 600; }
+    a { color: var(--ink); text-underline-offset: 4px; }
+    .heading { display: flex; gap: 12px; flex-wrap: wrap; align-items: baseline; justify-content: space-between; }
+    .heading a, figcaption { font-size: 12px; line-height: 20px; color: var(--muted); }
+    figcaption { margin-bottom: 12px; }
+    .reference { display: grid; grid-template-columns: 320px 1fr; align-items: start; gap: 40px; margin-top: 24px; }
+    .spec { border-top: 1px solid var(--muted); padding-top: 12px; }
+    .spec h2 { margin-bottom: 8px; }
+    .palette { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 16px; margin: 0 0 24px; }
+    .palette div { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+    .palette dt { width: 16px; height: 16px; flex: none; border: 1px solid var(--muted); border-radius: 4px; }
+    .palette dd { margin: 0; font-size: 11px; color: var(--ink); font-variant-numeric: tabular-nums; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; line-height: 16px; }
+    th, td { padding: 8px 0; border-bottom: 1px solid var(--muted); text-align: left; }
+    thead th { color: var(--muted); font-weight: 500; }
+    td { text-align: right; font-variant-numeric: tabular-nums; }
+    th:nth-child(n+2) { text-align: right; width: 72px; }
+    .spec p { font-size: 11px; line-height: 16px; color: var(--muted); margin-top: 12px; }
+    .enlarged { margin-top: 64px; }
+    .zoom-view { overflow-x: auto; padding: 16px 24px 32px; margin: -16px -24px -32px; }
+    .zoom-stage { width: 640px; height: 840px; }
+    .zoom-stage .settings-card { transform: scale(2); transform-origin: top left; }
+
+    .settings-card {
+      position: relative;
+      width: 320px;
+      height: 420px;
+      padding: 15px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--paper);
+      box-shadow: 0 4px 20px #1f1e1d29;
+      font-size: 13px;
+    }
+    .settings-card button {
+      appearance: none;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      font: inherit;
+      font-weight: 600;
+      color: inherit;
+      cursor: pointer;
+    }
+    .settings-card button:focus-visible { outline: 1px solid var(--ink); outline-offset: -1px; }
+    .card-heading { display: flex; height: 28px; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .card-heading h2 { font-size: 18px; line-height: 24px; }
+    .settings-card .close { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; }
+    .close-mark { position: relative; width: 14px; height: 14px; }
+    .close-mark::before, .close-mark::after {
+      content: ""; position: absolute; inset: calc(50% - .75px) 0 auto; height: 1.5px;
+      background: var(--ink); transform: rotate(45deg);
+    }
+    .close-mark::after { transform: rotate(-45deg); }
+    .section-label { display: flex; align-items: center; height: 16px; font-size: 11px; font-weight: 600; color: var(--muted); }
+    .preferences { margin: 4px 0 16px; }
+    .well { position: relative; isolation: isolate; }
+    .well::before {
+      content: ""; z-index: -1; position: absolute; inset: 0; border: 1px solid var(--line);
+      border-radius: 10px; background: var(--white);
+    }
+    .preferences::after { content: ""; position: absolute; inset: 48px 12px auto; height: 1px; background: var(--line); pointer-events: none; }
+    .settings-card .preference {
+      display: flex; align-items: center; justify-content: space-between; width: 100%; height: 48px;
+      padding: 0 12px; border: 0; text-align: left;
+    }
+    .preference-text { display: flex; flex-direction: column; gap: 4px; line-height: 20px; }
+    .hint { font-size: 11px; font-weight: 400; line-height: 16px; color: var(--muted); }
+    .track {
+      display: flex; width: 44px; height: 20px; align-items: center; padding: 0 4px;
+      border-radius: 10px; background: var(--line);
+    }
+    .thumb { width: 12px; height: 12px; border-radius: 8px; background: var(--muted); }
+    .preference[aria-checked="true"] .track { justify-content: flex-end; background: var(--muted); }
+    .preference[aria-checked="true"] .thumb { background: var(--white); }
+    .segments {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      height: 40px; padding: 4px; margin-top: 8px;
+    }
+    .segments button:hover { border-color: var(--line); }
+    .segments button[aria-checked="true"] { background: var(--accent); }
+    .mode-hints { margin: 8px 0; }
+    .actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .settings-card .action { height: 32px; padding: 0 12px; font-size: 11px; }
+    .settings-card .outlined { background: var(--white); border-color: var(--line); }
+    .settings-card .action:hover, .settings-card .close:hover { background: var(--line); }
+    .card-footer {
+      position: absolute; inset: auto 16px 16px; height: 44px; padding-top: 12px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .card-footer::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: var(--line); }
+    .version { font-size: 10px; color: var(--muted); }
+    @media (max-width: 740px) {
+      .reference { grid-template-columns: 1fr; gap: 32px; }
+      .zoom-view { margin-inline: 0; padding-inline: 0; }
+    }
+    @media (max-width: 360px) { main { width: max(320px, calc(100% - 32px)); } }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="heading">
+      <h1>FLICK 设置页</h1>
+      <a href="#enlarged">查看 2× 放大稿 ↓</a>
+    </header>
+    <section class="reference" aria-label="原尺寸与颜色规格">
+      <figure>
+        <figcaption>原尺寸 1:1 · 320 × 420</figcaption>
+        <div class="preview"></div>
+      </figure>
+      <aside class="spec">
+        <h2>色值</h2>
+        <dl class="palette">
+          <div><dt style="background:var(--paper)" aria-label="卡片底"></dt><dd>#FAF9F5</dd></div>
+          <div><dt style="background:var(--white)" aria-label="控件底"></dt><dd>#FFFFFF</dd></div>
+          <div><dt style="background:var(--accent)" aria-label="选中档位"></dt><dd>#D97757</dd></div>
+          <div><dt style="background:var(--ink)" aria-label="正文"></dt><dd>#1F1E1D</dd></div>
+          <div><dt style="background:var(--muted)" aria-label="说明与开轨道"></dt><dd>#6E6B64</dd></div>
+          <div><dt style="background:var(--line)" aria-label="分隔线与关轨道"></dt><dd>#E8E3D9</dd></div>
+        </dl>
+        <h2>对比度</h2>
+        <table>
+          <thead><tr><th scope="col">比较项</th><th scope="col">实测</th><th scope="col">底线</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">正文 / 说明与卡片底</th><td>15.80 / 5.05</td><td>4.50</td></tr>
+            <tr><th scope="row">次要文字与卡片底</th><td>5.05</td><td>3.50</td></tr>
+            <tr><th scope="row">选中段与未选中段</th><td>3.12</td><td>1.60</td></tr>
+            <tr><th scope="row">开轨道与关轨道</th><td>4.16</td><td>2.00</td></tr>
+          </tbody>
+        </table>
+        <p>数值为相对亮度比，单位为 :1。</p>
+      </aside>
+    </section>
+    <figure class="enlarged" id="enlarged">
+      <figcaption>细节放大 2× · 640 × 840</figcaption>
+      <div class="zoom-view"><div class="preview zoom-stage"></div></div>
+    </figure>
+  </main>
+  <template id="settings">
+    <section class="settings-card" aria-label="FLICK 设置示意">
+      <header class="card-heading">
+        <h2>设置</h2>
+        <button class="close" type="button" aria-label="关闭设置"><span class="close-mark" aria-hidden="true"></span></button>
+      </header>
+      <p class="section-label">常驻偏好</p>
+      <div class="well preferences">
+        <button class="preference" type="button" role="switch" aria-label="开机自启" aria-checked="false">
+          <span class="preference-text">开机自启<span class="hint">登录 Windows 后启动 FLICK</span></span>
+          <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+        </button>
+        <button class="preference" type="button" role="switch" aria-label="剪贴板提示" aria-checked="true">
+          <span class="preference-text">剪贴板提示<span class="hint">在竖轨显示剪贴板摘要</span></span>
+          <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+        </button>
+      </div>
+      <p class="section-label">内存清理</p>
+      <div class="well segments" role="radiogroup" aria-label="内存清理档位">
+        <button type="button" role="radio" aria-checked="true" data-mode="gentle">温和</button>
+        <button type="button" role="radio" aria-checked="false" data-mode="standard" tabindex="-1">标准</button>
+        <button type="button" role="radio" aria-checked="false" data-mode="thorough" tabindex="-1">彻底</button>
+      </div>
+      <div class="mode-hints">
+        <p class="hint mode-description">清理后台进程工作集，无需管理员权限。</p>
+        <p class="hint">标准和彻底共用一次管理员授权</p>
+      </div>
+      <div class="actions">
+        <button class="action outlined" type="button">释放自身内存</button>
+        <button class="action outlined" type="button">启用彻底清理</button>
+      </div>
+      <footer class="card-footer">
+        <span class="version">FLICK 0.1.0</span>
+        <button class="action" type="button">退出 FLICK</button>
+      </footer>
+    </section>
+  </template>
+  <script>
+    const descriptions = {
+      gentle: '清理后台进程工作集，无需管理员权限。',
+      standard: '额外清理低优先级缓存。',
+      thorough: '清理全局缓存和工作集，可能暂时增加磁盘活动。'
+    };
+    const template = document.querySelector('#settings');
+    document.querySelectorAll('.preview').forEach(preview => {
+      preview.append(template.content.cloneNode(true));
+      preview.querySelectorAll('[role="switch"]').forEach(toggle => {
+        toggle.addEventListener('click', () => toggle.setAttribute('aria-checked', toggle.getAttribute('aria-checked') === 'false'));
+      });
+      const modes = [...preview.querySelectorAll('[data-mode]')];
+      const select = selected => {
+        modes.forEach(mode => {
+          mode.setAttribute('aria-checked', String(mode === selected));
+          mode.tabIndex = mode === selected ? 0 : -1;
+        });
+        preview.querySelector('.mode-description').textContent = descriptions[selected.dataset.mode];
+      };
+      modes.forEach((mode, index) => {
+        mode.addEventListener('click', () => select(mode));
+        mode.addEventListener('keydown', event => {
+          const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+          if (!step) return;
+          event.preventDefault();
+          const next = modes[(index + step + modes.length) % modes.length];
+          select(next);
+          next.focus();
+        });
+      });
+    });
+  </script>
+</body>
+</html>

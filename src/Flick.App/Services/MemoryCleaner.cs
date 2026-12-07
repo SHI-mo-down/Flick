@@ -1,16 +1,14 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
-using System.Text.Json;
 using Flick.Native;
 using Microsoft.Win32.SafeHandles;
 
 namespace Flick.Services;
 
 /// <summary>
-/// 温和清理沿用逐进程收缩工作集，两个系统级档位由一次性提权实例执行。
+/// 温和清理收缩当前用户的进程工作集，高级档位由计划任务调用。
 /// </summary>
 internal static class MemoryCleaner
 {
@@ -23,7 +21,6 @@ internal static class MemoryCleaner
     private const int MemoryFlushModifiedList = 3;
     private const int MemoryPurgeStandbyList = 4;
     private const int MemoryPurgeLowPriorityStandbyList = 5;
-    private const int ErrorCancelled = 1223;
     private const uint TokenQuery = 0x0008;
     private const uint TokenAdjustPrivileges = 0x0020;
 
@@ -38,84 +35,22 @@ internal static class MemoryCleaner
         "dwm", "explorer", "fontdrvhost", "audiodg", "spoolsv", "sihost", "ctfmon"
     };
 
-    public static async Task<Result?> RunAsync(string mode, int foregroundPid)
+    public static Result RunGentle(int foregroundPid)
     {
-        if (mode == Gentle)
-        {
-            using var identity = WindowsIdentity.GetCurrent();
-            return Clean(mode, Environment.ProcessId, foregroundPid, identity.User);
-        }
-        if (mode is not (Standard or Thorough)) throw new ArgumentOutOfRangeException(nameof(mode));
-
-        var resultPath = Path.Combine(Path.GetTempPath(), $"Flick-clean-{Guid.NewGuid():N}.json");
-        try
-        {
-            var start = new ProcessStartInfo
-            {
-                FileName = Environment.ProcessPath ?? throw new InvalidOperationException("找不到 FLICK 可执行文件"),
-                UseShellExecute = true,
-                Verb = "runas",
-            };
-            foreach (var argument in new[]
-            {
-                "--clean", mode, "--result", resultPath,
-                "--parent", Environment.ProcessId.ToString(), "--foreground", foregroundPid.ToString()
-            })
-                start.ArgumentList.Add(argument);
-
-            using var process = Process.Start(start) ?? throw new InvalidOperationException("无法启动提权实例");
-            await process.WaitForExitAsync().ConfigureAwait(false);
-            if (process.ExitCode != 0) throw new InvalidOperationException($"提权实例退出码 {process.ExitCode}");
-            using var file = File.OpenRead(resultPath);
-            return JsonSerializer.Deserialize<Result>(file) ?? throw new JsonException("缺少清理结果");
-        }
-        catch (Win32Exception e) when (e.NativeErrorCode == ErrorCancelled)
-        {
-            return null;
-        }
-        finally
-        {
-            try { File.Delete(resultPath); }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-        }
+        using var identity = WindowsIdentity.GetCurrent();
+        return Clean(Gentle, Environment.ProcessId, foregroundPid, identity.User);
     }
 
-    public static int RunWorker(string[] args)
+    public static Result? RunElevated(string mode, int parentPid, int foregroundPid, SecurityIdentifier user)
     {
-        if (args.Length is not (4 or 8) || args[1] is not (Standard or Thorough)
-            || args[2] != "--result" || !Path.IsPathFullyQualified(args[3]))
-            return 2;
-
-        var parentPid = Environment.ProcessId;
-        var hwnd = NativeMethods.GetForegroundWindow();
-        NativeMethods.GetWindowThreadProcessId(hwnd, out var activePid);
-        var foregroundPid = (int)activePid;
-        if (args.Length == 8 &&
-            (args[4] != "--parent" || !int.TryParse(args[5], out parentPid) || parentPid <= 0
-                || args[6] != "--foreground" || !int.TryParse(args[7], out foregroundPid)))
-            return 2;
-
+        var parent = NativeMethods.OpenProcess(NativeMethods.PROCESS_QUERY_INFORMATION, false, parentPid);
+        if (parent == IntPtr.Zero) return null;
         try
         {
-            using var identity = WindowsIdentity.GetCurrent();
-            if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator)) return 740;
-
-            var parent = NativeMethods.OpenProcess(NativeMethods.PROCESS_QUERY_INFORMATION, false, parentPid);
-            if (parent == IntPtr.Zero) return 5;
-            SecurityIdentifier? user;
-            try { user = ProcessUser(parent); }
-            finally { NativeMethods.CloseHandle(parent); }
-            if (user is null) return 5;
-
-            using var file = new FileStream(args[3], FileMode.CreateNew, FileAccess.Write, FileShare.Read);
-            JsonSerializer.Serialize(file, Clean(args[1], parentPid, foregroundPid, user));
-            return 0;
+            return ProcessUser(parent) is { } owner && user.Equals(owner)
+                ? Clean(mode, parentPid, foregroundPid, user) : null;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception or ArgumentException)
-        {
-            return 1;
-        }
+        finally { NativeMethods.CloseHandle(parent); }
     }
 
     private static Result Clean(string mode, int parentPid, int foregroundPid, SecurityIdentifier? user)

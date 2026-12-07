@@ -301,6 +301,39 @@ const TASKS = {
     build: 'src/Flick.App',
     artifact: 'src/Flick.App/bin/Release/net10.0-windows/Flick.exe',
   },
+
+  // ---------------------------------------------------------------- v1.7：设置页重做 + 一次性提权
+  'settings-v2': {
+    kind: 'code',
+    project: 'src/Flick.App',
+    files: [
+      'design/refine/settings.html',
+      'src/Flick.App/SettingsWindow.xaml',
+      'src/Flick.App/Services/ElevatedClean.cs',
+      'docs/18-设置页与提权方案.md',
+    ],
+    contains: [
+      ['src/Flick.App/SettingsWindow.xaml', 'CleanModeSelector', '分档选择器不见了'],
+      ['src/Flick.App/SettingsWindow.xaml', '#D97757', '设置页没用珊瑚橘'],
+      ['src/Flick.App/SettingsWindow.xaml', '#FAF9F5', '设置页没用纸色底'],
+      ['src/Flick.App/Services/ElevatedClean.cs', 'schtasks', '计划任务方案没实现'],
+      ['design/refine/settings.html', 'data-settings-refine="1"', '参考稿缺少标记'],
+      ['src/Flick.App/MainWindow.xaml.cs', 'ApplyDockCorners', '贴边直角逻辑被删了'],
+      ['src/Flick.App/MainWindow.xaml.cs', 'CellCount = 6', '格子数不是 6'],
+    ],
+    notContains: [
+      ['src/Flick.App/SettingsWindow.xaml', 'ComboBox', '设置页还有系统默认下拉框'],
+      ['src/Flick.App/MainWindow.xaml.cs', '_hotZone.Present(', '热区浮层又回来了'],
+    ],
+    lightColor: 'src/Flick.App/MainWindow.xaml.cs',
+    maxWidth: 54,
+    render: {
+      html: 'design/refine/settings.html', shot: 'assets/shots/settings-v2.png',
+      w: 900, h: 700, dsf: 2, label: '设置页参考稿',
+    },
+    build: 'src/Flick.App',
+    artifact: 'src/Flick.App/bin/Release/net10.0-windows/Flick.exe',
+  },
 };
 
 // ------------------------------------------------------------------ 基础工具

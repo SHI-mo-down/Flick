@@ -10,10 +10,15 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        if (e.Args is ["--clean", ..])
+        switch (e.Args)
         {
-            Shutdown(MemoryCleaner.RunWorker(e.Args));
-            return;
+            case ["--install-task", ..]:
+            case ["--remove-task", ..]:
+                Shutdown(ElevatedClean.RunMaintenance(e.Args));
+                return;
+            case ["--clean-run", ..]:
+                Shutdown(ElevatedClean.RunWorker(e.Args));
+                return;
         }
 
         _instance = new Mutex(false, @"Local\FLICK_SINGLE_INSTANCE", out var firstInstance);

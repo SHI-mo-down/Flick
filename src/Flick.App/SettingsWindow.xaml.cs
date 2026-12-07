@@ -1,13 +1,10 @@
-// 连接设置控件、自启和剪贴板偏好，并管理键盘焦点与开关动画。
-using System.ComponentModel;
+// 连接各项偏好，并在设置页处理计划任务授权。
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Shapes;
 using System.Windows.Threading;
 using Flick.Native;
 using Flick.Services;
@@ -16,17 +13,16 @@ namespace Flick;
 
 public partial class SettingsWindow : Window
 {
-    private static readonly DependencyPropertyDescriptor PressedProperty =
-        DependencyPropertyDescriptor.FromProperty(ButtonBase.IsPressedProperty, typeof(Button));
-
     private readonly AppSettings _settings;
     private readonly Action<bool> _setClipboard;
     private readonly Action _trimSelf;
     private readonly Action _quit;
     private readonly IntPtr _previousWindow;
     private readonly string _screenKey;
-    private readonly Button[] _buttons;
     private bool _restoringToggle;
+    private bool _restoringMode;
+    private bool _taskInstalled;
+    private bool _changingTask;
     private bool _closing;
     private bool _restoreFocus;
 
@@ -44,13 +40,8 @@ public partial class SettingsWindow : Window
         _settings.Autostart = AutoStart.IsEnabled();
         AutostartToggle.IsChecked = _settings.Autostart;
         ClipboardToggle.IsChecked = _settings.ClipboardEnabled;
-        var mode = CleanModeSelector.Children.Cast<RadioButton>()
-            .Single(option => Equals(option.Tag, _settings.CleanMode));
-        mode.IsChecked = true;
-        mode.ApplyTemplate();
-        AnimateCleanMode(mode, 0);
-        _buttons = [CloseButton, SelfTrimButton, QuitButton];
-        foreach (var button in _buttons) PressedProperty.AddValueChanged(button, OnButtonPressedChanged);
+        ShowMode(_settings.CleanMode);
+        VersionLabel.Text = $"FLICK {typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3)}";
         DpiChanged += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
         {
             if (IsVisible) Recenter();
@@ -74,15 +65,20 @@ public partial class SettingsWindow : Window
 
     internal void SyncClipboard() => ClipboardToggle.IsChecked = _settings.ClipboardEnabled;
 
-    protected override void OnContentRendered(EventArgs e)
+    protected override async void OnContentRendered(EventArgs e)
     {
         base.OnContentRendered(e);
         if (_closing) return;
 
-        AnimateToggle(AutostartToggle, 0);
-        AnimateToggle(ClipboardToggle, 0);
         Keyboard.Focus(CloseButton);
         AnimateCard(1, 1, 0, 220, EasingMode.EaseOut);
+
+        _taskInstalled = await Task.Run(ElevatedClean.IsTaskInstalled);
+        if (_closing) return;
+
+        if (!_taskInstalled) SaveMode(MemoryCleaner.Gentle);
+        SetTaskControls();
+        TaskStatus.Text = _taskInstalled ? "已启用，清理时可直接运行" : "标准和彻底共用一次管理员授权";
     }
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
@@ -95,7 +91,7 @@ public partial class SettingsWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        foreach (var button in _buttons) PressedProperty.RemoveValueChanged(button, OnButtonPressedChanged);
+        _closing = true;
         base.OnClosed(e);
         if (_restoreFocus) NativeMethods.RestoreForegroundWindow(_previousWindow);
     }
@@ -106,7 +102,7 @@ public partial class SettingsWindow : Window
 
     private void Dismiss()
     {
-        if (_closing) return;
+        if (_closing || _changingTask) return;
         _closing = true;
         SettingsCard.IsHitTestVisible = false;
         AnimateCard(0, 0.98, 4, 160, EasingMode.EaseIn, () =>
@@ -134,55 +130,87 @@ public partial class SettingsWindow : Window
         {
             _settings.Autostart = enabled;
             _settings.Save();
-            AutostartStatus.Text = "";
-            AnimateToggle(AutostartToggle, 160);
+            AutostartHint.Text = "登录 Windows 后启动 FLICK";
+            AutostartHint.ToolTip = null;
             return;
         }
 
         _restoringToggle = true;
         AutostartToggle.IsChecked = _settings.Autostart;
         _restoringToggle = false;
-        AutostartStatus.Text = "无法修改开机自启：" + (AutoStart.LastError ?? "未知原因");
+        AutostartHint.Text = "无法修改开机自启";
+        AutostartHint.ToolTip = AutoStart.LastError;
     }
 
     private void OnClipboardChanged(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded || _closing) return;
         _setClipboard(ClipboardToggle.IsChecked == true);
-        AnimateToggle(ClipboardToggle, 160);
     }
 
-    private void OnCleanModeChanged(object sender, RoutedEventArgs e)
+    private async void OnCleanModeChanged(object sender, RoutedEventArgs e)
     {
-        if (!IsLoaded || _closing || sender is not RadioButton { Tag: string mode } option) return;
-        AnimateCleanMode(option, 140);
-        if (option.IsChecked != true || _settings.CleanMode == mode) return;
+        if (!IsLoaded || _closing || _restoringMode || _changingTask
+            || sender is not RadioButton { Tag: string mode })
+            return;
+
+        if (mode == MemoryCleaner.Gentle || _taskInstalled)
+        {
+            SaveMode(mode);
+            return;
+        }
+
+        ShowMode(_settings.CleanMode);
+        await ChangeTask(install: true, mode);
+    }
+
+    private async void OnTaskButtonClick(object sender, RoutedEventArgs e) =>
+        await ChangeTask(install: !_taskInstalled, _taskInstalled ? MemoryCleaner.Gentle : MemoryCleaner.Thorough);
+
+    private async Task ChangeTask(bool install, string mode)
+    {
+        _changingTask = true;
+        SetTaskControls();
+        TaskStatus.Text = install ? "等待管理员授权…" : "等待授权移除…";
+
+        var status = await Task.Run(() => install ? ElevatedClean.InstallTask() : ElevatedClean.RemoveTask());
+        if (_closing) return;
+        _changingTask = false;
+        if (status.Success)
+        {
+            _taskInstalled = install;
+            SaveMode(mode);
+        }
+        SetTaskControls();
+        TaskStatus.Text = status.Message;
+    }
+
+    private void SetTaskControls()
+    {
+        CleanModeSelector.IsEnabled = TaskButton.IsEnabled = !_changingTask;
+        CloseButton.IsEnabled = QuitButton.IsEnabled = !_changingTask;
+        TaskButton.Content = _taskInstalled ? "移除彻底清理" : "启用彻底清理";
+        TaskButton.ToolTip = _taskInstalled ? "删除 FLICK 的计划任务" : "授权标准档和彻底档使用同一个计划任务";
+    }
+
+    private void SaveMode(string mode)
+    {
+        ShowMode(mode);
+        if (_settings.CleanMode == mode) return;
         _settings.CleanMode = mode;
         _settings.Save();
     }
 
-    private static void AnimateCleanMode(RadioButton option, int duration)
+    private void ShowMode(string mode)
     {
-        var fill = (Border)option.Template.FindName("SelectionFill", option);
-        Motion.To(fill, OpacityProperty, option.IsChecked == true ? 1 : 0, duration);
-    }
-
-    private static void AnimateToggle(ToggleButton toggle, int duration)
-    {
-        var enabled = toggle.IsChecked == true;
-        var template = toggle.Template;
-        Motion.To((TranslateTransform)template.FindName("ThumbOffset", toggle),
-            TranslateTransform.XProperty, enabled ? 16 : 0, duration);
-        Motion.To((Border)template.FindName("TrackOn", toggle), OpacityProperty, enabled ? 1 : 0, duration);
-        Motion.To((Ellipse)template.FindName("ThumbOn", toggle), OpacityProperty, enabled ? 1 : 0, duration);
-    }
-
-    private static void OnButtonPressedChanged(object? sender, EventArgs e)
-    {
-        var button = (Button)sender!;
-        if (button.Template.FindName("PressScale", button) is not ScaleTransform scale) return;
-        var size = button.IsPressed ? 0.98 : 1;
-        Motion.To(scale, ScaleTransform.ScaleXProperty, size, 80);
-        Motion.To(scale, ScaleTransform.ScaleYProperty, size, 80);
+        _restoringMode = true;
+        CleanModeSelector.Children.Cast<RadioButton>().Single(option => Equals(option.Tag, mode)).IsChecked = true;
+        _restoringMode = false;
+        ModeDescription.Text = mode switch
+        {
+            MemoryCleaner.Standard => "额外清理低优先级缓存。",
+            MemoryCleaner.Thorough => "清理全局缓存和工作集，可能暂时增加磁盘活动。",
+            _ => "清理后台进程工作集，无需管理员权限。",
+        };
     }
 }

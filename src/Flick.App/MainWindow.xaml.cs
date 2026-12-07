@@ -711,42 +711,50 @@ public partial class MainWindow : Window
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         var mode = _settings.CleanMode;
         var foreground = ForegroundPid();
+        const string fallbackNotice = "提权清理未响应，已回落到温和档";
+        var fellBack = false;
         try
         {
-            var result = await Task.Run(() => MemoryCleaner.RunAsync(mode, foreground));
+            var result = mode == MemoryCleaner.Gentle
+                ? await Task.Run(() => MemoryCleaner.RunGentle(foreground))
+                : await Task.Run(() => ElevatedClean.RunTask(mode, foreground));
             if (_closed) return;
-            if (result is null) FlickText.Text = "已取消";
-            else
+            if (result is null)
             {
-                // 留出脏页写回时间，再按清理开始时的可用内存报数。
-                await Task.Delay(1200);
-                if (_closed) return;
-                _monitor.Sample();
-                Render();
-                RefreshClipboard();
-
-                var errors = result.Steps.Where(step => step.Error is not null).ToArray();
-                FlickButton.ToolTip = errors.Length == 0
-                    ? null
-                    : string.Join(Environment.NewLine, errors.Select(step => $"{step.Name} · {step.Error}"));
-                var delta = result.AvailableBefore is { } before
-                    ? (long)_monitor.AvailableBytes - (long)before
-                    : result.ReleasedBytes ?? 0;
-                FlickText.Text = errors.Length == result.Steps.Length ? "清理失败"
-                    : errors.Length > 0 ? "部分完成"
-                    : delta > 0 ? $"↓{delta / 1073741824.0:0.0}G" : "—";
+                fellBack = true;
+                FlickText.Text = "提权清理\n未响应";
+                FlickButton.ToolTip = fallbackNotice;
+                result = await Task.Run(() => MemoryCleaner.RunGentle(foreground));
             }
+
+            // 留出脏页写回时间，再按清理开始时的可用内存报数。
+            await Task.Delay(1200);
+            if (_closed) return;
+            _monitor.Sample();
+            Render();
+            RefreshClipboard();
+
+            var errors = result.Steps.Where(step => step.Error is not null).ToArray();
+            var details = errors.Select(step => $"{step.Name} · {step.Error}");
+            if (fellBack) details = details.Prepend(fallbackNotice);
+            FlickButton.ToolTip = fellBack || errors.Length > 0 ? string.Join(Environment.NewLine, details) : null;
+            var delta = result.AvailableBefore is { } before
+                ? (long)_monitor.AvailableBytes - (long)before
+                : result.ReleasedBytes ?? 0;
+            FlickText.Text = errors.Length == result.Steps.Length ? "清理失败"
+                : errors.Length > 0 ? "部分完成"
+                : delta > 0 ? $"↓{delta / 1073741824.0:0.0}G" : "—";
         }
         catch (Exception e) when (e is Win32Exception or IOException or UnauthorizedAccessException
             or JsonException or InvalidOperationException)
         {
             if (_closed) return;
-            FlickButton.ToolTip = e.Message;
+            FlickButton.ToolTip = fellBack ? fallbackNotice + Environment.NewLine + e.Message : e.Message;
             FlickText.Text = "清理失败";
         }
         finally
         {
-            // 用户退出竖轨后，父进程仍需等清理实例收尾并删除结果。
+            // 退出竖轨后，仍等当前清理请求收尾。
             if (_closed) app.Shutdown();
             else app.ShutdownMode = ShutdownMode.OnMainWindowClose;
         }
