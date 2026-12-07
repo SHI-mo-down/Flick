@@ -4,16 +4,18 @@
         Title="FLICK 设置" Width="344" Height="444"
         WindowStyle="None" ResizeMode="NoResize" WindowStartupLocation="Manual"
         AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False" Topmost="True"
-        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="13" Foreground="#1F1E1D"
+        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="13" Foreground="#302119"
         UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display"
         KeyboardNavigation.TabNavigation="Cycle">
     <Window.Resources>
-        <SolidColorBrush x:Key="Paper" Color="#FAF9F5" />
-        <SolidColorBrush x:Key="White" Color="#FFFFFF" />
-        <SolidColorBrush x:Key="Ink" Color="#1F1E1D" />
-        <SolidColorBrush x:Key="Muted" Color="#6E6B64" />
-        <SolidColorBrush x:Key="Line" Color="#E8E3D9" />
-        <SolidColorBrush x:Key="Accent" Color="#D97757" />
+        <SolidColorBrush x:Key="Paper" Color="#FAF0E0" />
+        <SolidColorBrush x:Key="Panel" Color="#F2E2CF" />
+        <SolidColorBrush x:Key="Ivory" Color="#FFF6E9" />
+        <SolidColorBrush x:Key="Ink" Color="#302119" />
+        <SolidColorBrush x:Key="Muted" Color="#6C5141" />
+        <SolidColorBrush x:Key="Line" Color="#D9C4AF" />
+        <SolidColorBrush x:Key="SegmentFill" Color="#E2A074" />
+        <SolidColorBrush x:Key="TrackOn" Color="#85573D" />
 
         <Style x:Key="SectionTitle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11" />
@@ -28,9 +30,6 @@
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
         <Style x:Key="QuietButton" TargetType="Button">
-            <Style.Resources>
-                <CornerRadius x:Key="QuietButtonRadius">8</CornerRadius>
-            </Style.Resources>
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="Foreground" Value="{StaticResource Ink}" />
@@ -43,40 +42,70 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Surface" CornerRadius="{DynamicResource QuietButtonRadius}" BorderThickness="1"
+                        <Border x:Name="Surface" CornerRadius="8" BorderThickness="1"
                                 BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Surface" Property="Background" Value="{StaticResource Line}" />
-                            </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Surface" Property="Background" Value="{StaticResource Line}" />
                                 <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource Muted}" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource Ink}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Foreground" Value="{StaticResource Muted}" />
                                 <Setter Property="Cursor" Value="Arrow" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource Line}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
-        <Style x:Key="TaskAction" TargetType="Button" BasedOn="{StaticResource QuietButton}">
-            <Style.Resources>
-                <CornerRadius x:Key="QuietButtonRadius">9</CornerRadius>
-            </Style.Resources>
-            <Setter Property="Background" Value="{StaticResource White}" />
-            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+        <Style x:Key="ActionButton" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+            <Setter Property="Background" Value="#AC4923" />
+            <Setter Property="Foreground" Value="{StaticResource Ivory}" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#9E401C" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="#893717" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Background" Value="#F3DCC6" />
+                    <Setter Property="Foreground" Value="{StaticResource Muted}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="SoftActionButton" TargetType="Button" BasedOn="{StaticResource ActionButton}">
+            <Setter Property="Background" Value="#F6D1B6" />
+            <Setter Property="Foreground" Value="#773012" />
+            <Style.Triggers>
+                <MultiTrigger>
+                    <MultiTrigger.Conditions>
+                        <Condition Property="IsEnabled" Value="True" />
+                        <Condition Property="IsMouseOver" Value="True" />
+                    </MultiTrigger.Conditions>
+                    <Setter Property="Background" Value="#F1C09E" />
+                </MultiTrigger>
+                <MultiTrigger>
+                    <MultiTrigger.Conditions>
+                        <Condition Property="IsEnabled" Value="True" />
+                        <Condition Property="IsPressed" Value="True" />
+                    </MultiTrigger.Conditions>
+                    <Setter Property="Background" Value="#EDB18B" />
+                </MultiTrigger>
+            </Style.Triggers>
         </Style>
         <Style x:Key="Preference" TargetType="ToggleButton">
             <Setter Property="Height" Value="48" />
+            <Setter Property="Foreground" Value="{StaticResource Ink}" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Template">
@@ -98,8 +127,8 @@
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Track" Property="Background" Value="{StaticResource Muted}" />
-                                <Setter TargetName="Thumb" Property="Background" Value="{StaticResource White}" />
+                                <Setter TargetName="Track" Property="Background" Value="{StaticResource TrackOn}" />
+                                <Setter TargetName="Thumb" Property="Background" Value="{StaticResource Ivory}" />
                                 <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
@@ -125,7 +154,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Segment" Property="Background" Value="{StaticResource Accent}" />
+                                <Setter TargetName="Segment" Property="Background" Value="{StaticResource SegmentFill}" />
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Segment" Property="BorderBrush" Value="{StaticResource Line}" />
@@ -153,7 +182,7 @@
             </TransformGroup>
         </Border.RenderTransform>
         <Border.Effect>
-            <DropShadowEffect Color="#1F1E1D" BlurRadius="20" ShadowDepth="4" Direction="270" Opacity="0.16" />
+            <DropShadowEffect Color="#302119" BlurRadius="20" ShadowDepth="4" Direction="270" Opacity="0.16" />
         </Border.Effect>
         <Grid>
             <StackPanel>
@@ -167,7 +196,7 @@
 
                 <TextBlock Text="常驻偏好" Style="{StaticResource SectionTitle}" Height="16" Margin="0,0,0,4" />
                 <Grid Height="96" Margin="0,0,0,16">
-                    <Border Background="{StaticResource White}" CornerRadius="10"
+                    <Border Background="{StaticResource Panel}" CornerRadius="10"
                             BorderBrush="{StaticResource Line}" BorderThickness="1" />
                     <StackPanel>
                         <ToggleButton x:Name="AutostartToggle" Style="{StaticResource Preference}"
@@ -195,7 +224,7 @@
 
                 <TextBlock Text="内存清理" Style="{StaticResource SectionTitle}" Height="16" Margin="0,0,0,8" />
                 <Grid Height="40" Margin="0,0,0,8">
-                    <Border Background="{StaticResource White}" CornerRadius="10"
+                    <Border Background="{StaticResource Panel}" CornerRadius="10"
                             BorderBrush="{StaticResource Line}" BorderThickness="1" />
                     <UniformGrid x:Name="CleanModeSelector" Rows="1" Margin="4" IsEnabled="False"
                                  AutomationProperties.Name="内存清理档位"
@@ -210,7 +239,7 @@
                 </Grid>
                 <TextBlock x:Name="ModeDescription" Style="{StaticResource Hint}" Height="16" Margin="0,0,0,8" />
                 <Button x:Name="TaskButton" Content="启用彻底清理" IsEnabled="False" HorizontalAlignment="Left"
-                        MinWidth="120" Height="30" Style="{StaticResource TaskAction}" Click="OnTaskButtonClick" />
+                        MinWidth="120" Style="{StaticResource ActionButton}" Click="OnTaskButtonClick" />
                 <TextBlock x:Name="TaskStatus" Text="正在检查授权…" Style="{StaticResource Hint}"
                            Height="16" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
@@ -218,7 +247,7 @@
                 <Border Height="1" VerticalAlignment="Top" Background="{StaticResource Line}" />
                 <Grid Margin="0,12,0,0">
                     <TextBlock x:Name="VersionLabel" FontSize="10" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
-                    <Button x:Name="QuitButton" Content="退出 FLICK" Style="{StaticResource QuietButton}"
+                    <Button x:Name="QuitButton" Content="退出 FLICK" Style="{StaticResource SoftActionButton}"
                             HorizontalAlignment="Right" Click="OnQuitClick" />
                 </Grid>
             </Grid>

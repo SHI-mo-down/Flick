@@ -7,19 +7,29 @@
   <style>
     :root {
       color-scheme: light;
-      --paper: #FAF9F5;
-      --white: #FFFFFF;
-      --accent: #D97757;
-      --ink: #1F1E1D;
-      --muted: #6E6B64;
-      --line: #E8E3D9;
+      --paper: #FAF0E0;
+      --panel: #F2E2CF;
+      --ivory: #FFF6E9;
+      --ink: #302119;
+      --muted: #6C5141;
+      --line: #D9C4AF;
+      --segment: #E2A074;
+      --track-on: #85573D;
+      --action: #AC4923;
+      --action-hover: #9E401C;
+      --action-pressed: #893717;
+      --soft-action: #F6D1B6;
+      --soft-hover: #F1C09E;
+      --soft-pressed: #EDB18B;
+      --soft-ink: #773012;
+      --action-disabled: #F3DCC6;
       font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
       color: var(--ink);
-      background: var(--line);
+      background: #E8D8C6;
     }
     * { box-sizing: border-box; }
     body { margin: 0; }
-    main { width: min(680px, calc(100% - 32px)); margin: 40px auto; }
+    main { width: min(680px, calc(100% - 32px)); margin: 24px auto; }
     h1, h2, p, figure { margin: 0; }
     h1 { font-size: 28px; line-height: 36px; font-weight: 600; }
     h2 { font-size: 13px; line-height: 20px; font-weight: 600; }
@@ -27,19 +37,19 @@
     .heading { display: flex; gap: 12px; flex-wrap: wrap; align-items: baseline; justify-content: space-between; }
     .heading a, figcaption { font-size: 12px; line-height: 20px; color: var(--muted); }
     figcaption { margin-bottom: 12px; }
-    .reference { display: grid; grid-template-columns: repeat(2, 320px); align-items: start; gap: 32px 40px; margin-top: 24px; }
+    .reference { display: grid; grid-template-columns: repeat(2, 320px); align-items: start; gap: 24px 40px; margin-top: 16px; }
     .spec { grid-column: 1 / -1; border-top: 1px solid var(--muted); padding-top: 12px; }
     .spec h2 { margin-bottom: 8px; }
-    .palette { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 16px; margin: 0 0 24px; }
+    .palette { display: grid; grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); gap: 4px 16px; margin: 0; }
     .palette div { display: flex; align-items: center; gap: 8px; min-height: 24px; }
     .palette dt { width: 16px; height: 16px; flex: none; border: 1px solid var(--muted); border-radius: 4px; }
     .palette dd { margin: 0; font-size: 11px; color: var(--ink); font-variant-numeric: tabular-nums; }
     table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; line-height: 16px; }
-    th, td { padding: 8px 0; border-bottom: 1px solid var(--muted); text-align: left; }
+    th, td { padding: 4px 0; border-bottom: 1px solid var(--line); text-align: left; }
     thead th { color: var(--muted); font-weight: 500; }
     td { text-align: right; font-variant-numeric: tabular-nums; }
     th:nth-child(n+2) { text-align: right; width: 72px; }
-    .spec p { font-size: 11px; line-height: 16px; color: var(--muted); margin-top: 12px; }
+    .spec p { font-size: 11px; line-height: 16px; color: var(--muted); margin: 12px 0 24px; }
     .enlarged { margin-top: 64px; }
     .zoom-view { overflow-x: auto; padding: 16px 24px 32px; margin: -16px -24px -32px; }
     .zoom-stage { width: 640px; height: 840px; }
@@ -53,7 +63,7 @@
       border: 1px solid var(--line);
       border-radius: 16px;
       background: var(--paper);
-      box-shadow: 0 4px 20px #1f1e1d29;
+      box-shadow: 0 4px 20px #30211929;
       font-size: 13px;
     }
     .settings-card button {
@@ -70,6 +80,7 @@
     .card-heading { display: flex; height: 28px; justify-content: space-between; align-items: center; margin-bottom: 16px; }
     .card-heading h2 { font-size: 18px; line-height: 24px; }
     .settings-card .close { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; }
+    .settings-card .close:hover { background: var(--line); }
     .close-mark { position: relative; width: 14px; height: 14px; }
     .close-mark::before, .close-mark::after {
       content: ""; position: absolute; inset: calc(50% - .75px) 0 auto; height: 1.5px;
@@ -81,7 +92,7 @@
     .well { position: relative; isolation: isolate; }
     .well::before {
       content: ""; z-index: -1; position: absolute; inset: 0; border: 1px solid var(--line);
-      border-radius: 10px; background: var(--white);
+      border-radius: 10px; background: var(--panel);
     }
     .preferences::after { content: ""; position: absolute; inset: 48px 12px auto; height: 1px; background: var(--line); pointer-events: none; }
     .settings-card .preference {
@@ -95,23 +106,27 @@
       border-radius: 10px; background: var(--line);
     }
     .thumb { width: 12px; height: 12px; border-radius: 8px; background: var(--muted); }
-    .preference[aria-checked="true"] .track { justify-content: flex-end; background: var(--muted); }
-    .preference[aria-checked="true"] .thumb { background: var(--white); }
+    .preference[aria-checked="true"] .track { justify-content: flex-end; background: var(--track-on); }
+    .preference[aria-checked="true"] .thumb { background: var(--ivory); }
     .segments {
       display: grid; grid-template-columns: repeat(3, 1fr);
       height: 40px; padding: 4px; margin-top: 8px;
     }
     .segments button:hover { border-color: var(--line); }
-    .segments button[aria-checked="true"] { background: var(--accent); }
+    .segments button[aria-checked="true"] { background: var(--segment); }
     .mode-description { margin: 8px 0; }
-    .settings-card .action { height: 32px; padding: 0 12px; font-size: 11px; }
-    .settings-card .task-action {
-      display: block; min-width: 120px; height: 30px; border-radius: 9px;
-      background: var(--white); border-color: var(--line);
+    .settings-card .action {
+      height: 32px; padding: 0 12px; font-size: 11px;
+      background: var(--action); color: var(--ivory);
     }
-    [data-state="enabled"] .settings-card .task-action { color: var(--muted); }
+    .settings-card .action:hover { background: var(--action-hover); }
+    .settings-card .action:active { background: var(--action-pressed); border-color: var(--muted); }
+    .settings-card .task-action { display: block; min-width: 120px; }
+    .settings-card .soft-action { background: var(--soft-action); color: var(--soft-ink); }
+    .settings-card .soft-action:hover { background: var(--soft-hover); }
+    .settings-card .soft-action:active { background: var(--soft-pressed); }
+    .settings-card .action:disabled { background: var(--action-disabled); color: var(--muted); cursor: default; }
     .task-status { margin-top: 4px; }
-    .settings-card .action:hover, .settings-card .close:hover { background: var(--line); }
     .card-footer {
       position: absolute; inset: auto 16px 16px; height: 44px; padding-top: 12px;
       display: flex; justify-content: space-between; align-items: center;
@@ -141,26 +156,43 @@
         <div class="preview" data-state="enabled"></div>
       </figure>
       <aside class="spec">
-        <h2>色值</h2>
-        <dl class="palette">
-          <div><dt style="background:var(--paper)" aria-label="卡片底"></dt><dd>#FAF9F5</dd></div>
-          <div><dt style="background:var(--white)" aria-label="控件底"></dt><dd>#FFFFFF</dd></div>
-          <div><dt style="background:var(--accent)" aria-label="选中档位"></dt><dd>#D97757</dd></div>
-          <div><dt style="background:var(--ink)" aria-label="正文"></dt><dd>#1F1E1D</dd></div>
-          <div><dt style="background:var(--muted)" aria-label="说明与开轨道"></dt><dd>#6E6B64</dd></div>
-          <div><dt style="background:var(--line)" aria-label="分隔线与关轨道"></dt><dd>#E8E3D9</dd></div>
-        </dl>
         <h2>对比度</h2>
         <table>
           <thead><tr><th scope="col">比较项</th><th scope="col">实测</th><th scope="col">底线</th></tr></thead>
           <tbody>
-            <tr><th scope="row">正文 / 说明与卡片底</th><td>15.80 / 5.05</td><td>4.50</td></tr>
-            <tr><th scope="row">次要文字与卡片底</th><td>5.05</td><td>3.50</td></tr>
-            <tr><th scope="row">选中段与未选中段</th><td>3.12</td><td>1.60</td></tr>
-            <tr><th scope="row">开轨道与关轨道</th><td>4.16</td><td>2.00</td></tr>
+            <tr><th scope="row">启用彻底清理 · 文字与底色</th><td>5.26</td><td>4.50</td></tr>
+            <tr><th scope="row">移除 / 退出 · 文字与底色</th><td>6.64</td><td>4.50</td></tr>
+            <tr><th scope="row">按钮各状态最低值（浅橘按下）</th><td>5.08</td><td>4.50</td></tr>
+            <tr><th scope="row">正文与卡片底</th><td>13.71</td><td>4.50</td></tr>
+            <tr><th scope="row">说明与卡片底 / 分组底</th><td>6.44 / 5.73</td><td>4.50</td></tr>
+            <tr><th scope="row">次要文字与卡片底</th><td>6.44</td><td>3.50</td></tr>
+            <tr><th scope="row">选中段与未选中段</th><td>1.74</td><td>1.60</td></tr>
+            <tr><th scope="row">开轨道与关轨道</th><td>3.64</td><td>2.00</td></tr>
+            <tr><th scope="row">竖轨卡片与分组（常态 / 上膛）</th><td>1.77 / 1.54</td><td>1.35</td></tr>
+            <tr><th scope="row">竖轨分组与空槽</th><td>1.79</td><td>1.45</td></tr>
+            <tr><th scope="row">竖轨空槽与点亮格</th><td>3.37</td><td>2.20</td></tr>
           </tbody>
         </table>
-        <p>数值为相对亮度比，单位为 :1。</p>
+        <p>按 sRGB 相对亮度计算，表中均为与 1 的比值。</p>
+        <h2>设置页色值</h2>
+        <dl class="palette">
+          <div><dt style="background:var(--paper)" aria-hidden="true"></dt><dd>卡片底 #FAF0E0</dd></div>
+          <div><dt style="background:var(--panel)" aria-hidden="true"></dt><dd>分组底 #F2E2CF</dd></div>
+          <div><dt style="background:var(--line)" aria-hidden="true"></dt><dd>分隔线 / 关轨 #D9C4AF</dd></div>
+          <div><dt style="background:var(--segment)" aria-hidden="true"></dt><dd>选中段 #E2A074</dd></div>
+          <div><dt style="background:var(--track-on)" aria-hidden="true"></dt><dd>开轨 #85573D</dd></div>
+          <div><dt style="background:var(--ink)" aria-hidden="true"></dt><dd>正文 #302119</dd></div>
+          <div><dt style="background:var(--muted)" aria-hidden="true"></dt><dd>说明 #6C5141</dd></div>
+          <div><dt style="background:var(--action)" aria-hidden="true"></dt><dd>启用按钮 #AC4923</dd></div>
+          <div><dt style="background:var(--action-hover)" aria-hidden="true"></dt><dd>启用悬停 #9E401C</dd></div>
+          <div><dt style="background:var(--action-pressed)" aria-hidden="true"></dt><dd>启用按下 #893717</dd></div>
+          <div><dt style="background:var(--ivory)" aria-hidden="true"></dt><dd>启用文字 / 开滑块 #FFF6E9</dd></div>
+          <div><dt style="background:var(--soft-action)" aria-hidden="true"></dt><dd>移除 / 退出按钮 #F6D1B6</dd></div>
+          <div><dt style="background:var(--soft-hover)" aria-hidden="true"></dt><dd>移除 / 退出悬停 #F1C09E</dd></div>
+          <div><dt style="background:var(--soft-pressed)" aria-hidden="true"></dt><dd>移除 / 退出按下 #EDB18B</dd></div>
+          <div><dt style="background:var(--soft-ink)" aria-hidden="true"></dt><dd>移除 / 退出文字 #773012</dd></div>
+          <div><dt style="background:var(--action-disabled)" aria-hidden="true"></dt><dd>暂不可用按钮 #F3DCC6</dd></div>
+        </dl>
       </aside>
     </section>
     <figure class="enlarged" id="enlarged">
@@ -196,7 +228,7 @@
       <p class="hint task-status">标准与彻底共用一次管理员授权</p>
       <footer class="card-footer">
         <span class="version">FLICK 0.1.0</span>
-        <button class="action" type="button">退出 FLICK</button>
+        <button class="action soft-action" type="button">退出 FLICK</button>
       </footer>
     </section>
   </template>
@@ -221,7 +253,9 @@
         preview.querySelector('.mode-description').textContent = descriptions[selected.dataset.mode];
       };
       if (preview.dataset.state === 'enabled') {
-        preview.querySelector('.task-action').textContent = '已启用 · 移除';
+        const task = preview.querySelector('.task-action');
+        task.classList.add('soft-action');
+        task.textContent = '已启用 · 移除';
         preview.querySelector('.task-status').textContent = '清理时将直接以管理员身份运行';
         select(modes.find(mode => mode.dataset.mode === 'thorough'));
       }

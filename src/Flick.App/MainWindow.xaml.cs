@@ -31,12 +31,12 @@ public partial class MainWindow : Window
     private const double DragThreshold = 6;
     private const long TrimThresholdBytes = 64L * 1024 * 1024;
 
-    private static readonly Brush SunkenBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0xF9, 0xEF)));
-    private static readonly Brush LitBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xD9, 0x77, 0x57)));
-    private static readonly Brush SoftBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xEE, 0xE4, 0xD8)));
-    private static readonly Brush SoftHoverBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xE6, 0xD6, 0xC8)));
-    private static readonly Brush InkBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x1F, 0x1E, 0x1D)));
-    private static readonly Brush PlaceholderBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x68, 0x59, 0x4A)));
+    private static readonly Brush SunkenBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0xF1, 0xDA)));
+    private static readonly Brush LitBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xC8, 0x6A, 0x43)));
+    private static readonly Brush SoftBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xEE, 0xD9, 0xBF)));
+    private static readonly Brush SoftHoverBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xE5, 0xC8, 0xAA)));
+    private static readonly Brush InkBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x30, 0x21, 0x19)));
+    private static readonly Brush PlaceholderBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x6A, 0x4B, 0x36)));
 
     private readonly SystemMonitor _monitor = new();
     private readonly Border[] _cpuCells = new Border[CellCount];
@@ -214,8 +214,8 @@ public partial class MainWindow : Window
         KeyboardNavigation.SetDirectionalNavigation(items, KeyboardNavigationMode.Cycle);
         var paper = new Border
         {
-            Background = Freeze(new SolidColorBrush(Color.FromRgb(0xFC, 0xF9, 0xF2))),
-            BorderBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xE7, 0xDE, 0xD0))),
+            Background = Freeze(new SolidColorBrush((Color)Resources["RailPaper"])),
+            BorderBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xD9, 0xC4, 0xAF))),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(4),
@@ -264,7 +264,7 @@ public partial class MainWindow : Window
         });
         pause = AddItem("暂停剪贴板提示", () => SetClipboardEnabled(!_settings.ClipboardEnabled));
         AddItem("释放自身内存", TrimSelf);
-        AddItem("退出 FLICK", Close).Foreground = Freeze(new SolidColorBrush(Color.FromRgb(0x88, 0x3D, 0x29)));
+        AddItem("退出 FLICK", Close).Foreground = Freeze(new SolidColorBrush(Color.FromRgb(0x77, 0x30, 0x12)));
         return menu;
     }
 
@@ -517,7 +517,7 @@ public partial class MainWindow : Window
         Motion.To(ArmedButtonTint, OpacityProperty, opacity, duration);
         Motion.To(ArmedHint, OpacityProperty, opacity, duration);
         Motion.To(FlickText, OpacityProperty, 1 - opacity, duration);
-        var fill = armed ? Color.FromRgb(0xFA, 0xE3, 0xD8) : Color.FromRgb(0xFA, 0xF9, 0xF5);
+        var fill = armed ? Color.FromRgb(0xF8, 0xDD, 0xCB) : (Color)Resources["RailPaper"];
         if (Motion.Duration(duration) == 0)
         {
             CardFill.BeginAnimation(SolidColorBrush.ColorProperty, null);

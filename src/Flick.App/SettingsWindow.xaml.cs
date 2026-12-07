@@ -206,7 +206,7 @@ public partial class SettingsWindow : Window
         CleanModeSelector.IsEnabled = TaskButton.IsEnabled = !_changingTask;
         CloseButton.IsEnabled = QuitButton.IsEnabled = !_changingTask;
         TaskButton.Content = _taskInstalled ? "已启用 · 移除" : "启用彻底清理";
-        TaskButton.SetResourceReference(ForegroundProperty, _taskInstalled || _changingTask ? "Muted" : "Ink");
+        TaskButton.SetResourceReference(StyleProperty, _taskInstalled ? "SoftActionButton" : "ActionButton");
         TaskButton.ToolTip = _taskInstalled ? "删除 FLICK 的计划任务" : "授权标准档和彻底档使用同一个计划任务";
     }
 
