@@ -273,6 +273,34 @@ const TASKS = {
     build: 'src/Flick.App',
     artifact: 'src/Flick.App/bin/Release/net10.0-windows/Flick.exe',
   },
+
+  // ---------------------------------------------------------------- v1.6：打磨（选择器/菜单/托盘/上膛预览）
+  'polish': {
+    kind: 'code',
+    project: 'src/Flick.App',
+    files: [
+      'src/Flick.App/SettingsWindow.xaml',
+      'src/Flick.App/MainWindow.xaml.cs',
+      'src/Flick.App/TrayIcon.cs',
+      'docs/16-打磨说明.md',
+    ],
+    contains: [
+      ['src/Flick.App/SettingsWindow.xaml', 'CleanModeSelector', '分档选择器不见了'],
+      ['src/Flick.App/MainWindow.xaml.cs', 'FLICK_ARMED', '上膛预览开关没加'],
+      ['src/Flick.App/TrayIcon.cs', 'Shell_NotifyIcon', '托盘没实现'],
+      ['src/Flick.App/MainWindow.xaml.cs', 'ApplyDockCorners', '贴边直角逻辑被删了'],
+      ['src/Flick.App/MainWindow.xaml.cs', 'CellCount = 6', '格子数不是 6'],
+    ],
+    notContains: [
+      ['src/Flick.App/SettingsWindow.xaml', 'ComboBox', '设置页还有系统默认下拉框'],
+      ['src/Flick.App/MainWindow.xaml.cs', 'new ContextMenu()', '右键菜单还是系统默认'],
+      ['src/Flick.App/MainWindow.xaml.cs', '_hotZone.Present(', '热区浮层又回来了'],
+    ],
+    lightColor: 'src/Flick.App/MainWindow.xaml.cs',
+    maxWidth: 54,
+    build: 'src/Flick.App',
+    artifact: 'src/Flick.App/bin/Release/net10.0-windows/Flick.exe',
+  },
 };
 
 // ------------------------------------------------------------------ 基础工具

@@ -1,7 +1,6 @@
 // 连接设置控件、自启和剪贴板偏好，并管理键盘焦点与开关动画。
 using System.ComponentModel;
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -45,8 +44,11 @@ public partial class SettingsWindow : Window
         _settings.Autostart = AutoStart.IsEnabled();
         AutostartToggle.IsChecked = _settings.Autostart;
         ClipboardToggle.IsChecked = _settings.ClipboardEnabled;
-        CleanModeSelector.SelectedItem = CleanModeSelector.Items.Cast<ComboBoxItem>()
-            .Single(item => Equals(item.Tag, _settings.CleanMode));
+        var mode = CleanModeSelector.Children.Cast<RadioButton>()
+            .Single(option => Equals(option.Tag, _settings.CleanMode));
+        mode.IsChecked = true;
+        mode.ApplyTemplate();
+        AnimateCleanMode(mode, 0);
         _buttons = [CloseButton, SelfTrimButton, QuitButton];
         foreach (var button in _buttons) PressedProperty.AddValueChanged(button, OnButtonPressedChanged);
         DpiChanged += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
@@ -150,21 +152,19 @@ public partial class SettingsWindow : Window
         AnimateToggle(ClipboardToggle, 160);
     }
 
-    private void OnCleanModeChanged(object sender, SelectionChangedEventArgs e)
+    private void OnCleanModeChanged(object sender, RoutedEventArgs e)
     {
-        if (CleanModeDescription is null || CleanModeSelector.SelectedItem is not ComboBoxItem { Tag: string mode })
-            return;
-
-        CleanModeDescription.Text = mode switch
-        {
-            MemoryCleaner.Standard => "额外清理低优先级系统缓存，需要管理员。",
-            MemoryCleaner.Thorough => "PCL 同款全量操作。需要管理员，部分页会写入分页文件。机械硬盘可能卡顿，固态硬盘通常影响很小。",
-            _ => "只清理当前用户的后台进程，无需管理员。",
-        };
-        AutomationProperties.SetHelpText(CleanModeSelector, CleanModeDescription.Text);
-        if (_closing || _settings.CleanMode == mode) return;
+        if (!IsLoaded || _closing || sender is not RadioButton { Tag: string mode } option) return;
+        AnimateCleanMode(option, 140);
+        if (option.IsChecked != true || _settings.CleanMode == mode) return;
         _settings.CleanMode = mode;
         _settings.Save();
+    }
+
+    private static void AnimateCleanMode(RadioButton option, int duration)
+    {
+        var fill = (Border)option.Template.FindName("SelectionFill", option);
+        Motion.To(fill, OpacityProperty, option.IsChecked == true ? 1 : 0, duration);
     }
 
     private static void AnimateToggle(ToggleButton toggle, int duration)

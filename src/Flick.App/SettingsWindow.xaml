@@ -14,6 +14,7 @@
         <SolidColorBrush x:Key="Sunken" Color="#F0EEE6" />
         <SolidColorBrush x:Key="Accent" Color="#D97757" />
         <SolidColorBrush x:Key="AccentSoft" Color="#F3E2D9" />
+        <SolidColorBrush x:Key="ModeAccent" Color="#883D29" />
         <SolidColorBrush x:Key="Danger" Color="#B23A2E" />
         <Style x:Key="GroupTitle" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource Muted}" />
@@ -27,6 +28,44 @@
             <Setter Property="BorderBrush" Value="{StaticResource Line}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="12" />
+        </Style>
+        <Style x:Key="CleanModeOption" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="GroupName" Value="CleanMode" />
+            <EventSetter Event="Checked" Handler="OnCleanModeChanged" />
+            <EventSetter Event="Unchecked" Handler="OnCleanModeChanged" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid Background="Transparent" Margin="1,0">
+                            <Border x:Name="SelectionFill" CornerRadius="8"
+                                    Background="{StaticResource AccentSoft}" Opacity="0" />
+                            <StackPanel Margin="0,6,0,5">
+                                <ContentPresenter x:Name="Label" HorizontalAlignment="Center" TextBlock.FontSize="13" />
+                                <TextBlock Text="{Binding Path=(AutomationProperties.HelpText), RelativeSource={RelativeSource TemplatedParent}}"
+                                           FontSize="11" TextAlignment="Center" Margin="0,4,0,0"
+                                           LineHeight="15" LineStackingStrategy="BlockLineHeight" />
+                            </StackPanel>
+                            <Border x:Name="Outline" CornerRadius="8" BorderThickness="1"
+                                    IsHitTestVisible="False" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource ModeAccent}" />
+                                <Setter TargetName="Label" Property="TextBlock.FontWeight" Value="Bold" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Outline" Property="BorderBrush" Value="{StaticResource Line}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Outline" Property="BorderBrush" Value="{StaticResource ModeAccent}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="ActionButton" TargetType="Button">
             <Setter Property="Background" Value="{StaticResource Sunken}" />
@@ -155,22 +194,15 @@
                 <TextBlock Text="内存清理" Style="{StaticResource GroupTitle}" Margin="1,14,0,5" />
                 <Border Style="{StaticResource GroupBox}" Padding="11,10">
                     <StackPanel>
-                        <ComboBox x:Name="CleanModeSelector" Height="30" Padding="7,0"
-                                  FontSize="13" VerticalContentAlignment="Center"
-                                  Background="{StaticResource Sunken}" BorderBrush="{StaticResource Line}"
-                                  AutomationProperties.Name="内存清理档位" SelectionChanged="OnCleanModeChanged">
-                            <ComboBox.Resources>
-                                <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#F3E2D9" />
-                                <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#1F1E1D" />
-                            </ComboBox.Resources>
-                            <ComboBoxItem Tag="gentle" Content="温和" />
-                            <ComboBoxItem Tag="standard" Content="标准" />
-                            <ComboBoxItem Tag="thorough" Content="彻底" />
-                        </ComboBox>
-                        <TextBlock x:Name="CleanModeDescription" Margin="0,7,0,0" Height="52.5" FontSize="12"
-                                   Foreground="{StaticResource Muted}" LineHeight="17.5"
-                                   LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap"
-                                   AutomationProperties.LiveSetting="Polite" />
+                        <UniformGrid x:Name="CleanModeSelector" Rows="1" AutomationProperties.Name="内存清理档位"
+                                     KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle">
+                            <RadioButton Style="{StaticResource CleanModeOption}" Tag="gentle" Content="温和"
+                                         AutomationProperties.HelpText="清理后台进程，&#10;无需管理员。" />
+                            <RadioButton Style="{StaticResource CleanModeOption}" Tag="standard" Content="标准"
+                                         AutomationProperties.HelpText="加清低优先级&#10;缓存，需管理员" />
+                            <RadioButton Style="{StaticResource CleanModeOption}" Tag="thorough" Content="彻底"
+                                         AutomationProperties.HelpText="全量清理，&#10;需管理员，&#10;可能写盘。" />
+                        </UniformGrid>
                         <Button x:Name="SelfTrimButton" Content="释放自身内存" Style="{StaticResource ActionButton}"
                                 HorizontalAlignment="Left" Margin="0,9,0,0" Click="OnSelfTrimClick" />
                     </StackPanel>

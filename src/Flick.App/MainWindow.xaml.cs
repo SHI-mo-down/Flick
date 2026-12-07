@@ -4,6 +4,7 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -42,13 +43,19 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _timer;
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly TranslateTransform _snapProgress = new();
+    private readonly bool _previewArmed = Environment.GetEnvironmentVariable("FLICK_ARMED") == "1";
+    private readonly Popup _menu;
+    private readonly Button _pauseMenuItem;
 
     private HwndSource? _source;
+    private TrayIcon? _trayIcon;
     private IntPtr _hwnd;
     private bool _busy;
     private bool _hiddenForFullscreen;
+    private bool _hiddenByTray;
+    private bool _showOverFullscreen;
     private bool _captured;
-    private bool _armed;
+    private bool _armedVisual;
     // 帧探针：只在设置 FLICK_FRAME_LOG 环境变量时启用，用于量化拖动掉帧
     private readonly System.Diagnostics.Stopwatch _frameClock = new();
     private readonly List<double> _frameGaps = new();
@@ -64,6 +71,8 @@ public partial class MainWindow : Window
     private Press _press;
     private SettingsWindow? _settingsWindow;
     private IntPtr _beforeMenu;
+    private NativeMethods.MonitorArea? _menuMonitor;
+    private bool _menuFromTray;
 
     private enum Press { None, Rail, Button, Dragging }
 
@@ -78,6 +87,7 @@ public partial class MainWindow : Window
         Render();
         _settings.Autostart = AutoStart.IsEnabled();
         RefreshClipboard();
+        if (_previewArmed) SetArmed(false, duration: 0);
 
         _timer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, OnTick, Dispatcher);
         _timer.Start();
@@ -88,8 +98,12 @@ public partial class MainWindow : Window
         Card.PreviewMouseLeftButtonUp += OnPointerUp;
         Card.LostMouseCapture += (_, _) => CancelPress();
 
-        Card.ContextMenu = BuildMenu();
-        Card.ContextMenuOpening += (_, _) => _beforeMenu = NativeMethods.GetForegroundWindow();
+        _menu = BuildMenu(out _pauseMenuItem);
+        Card.PreviewMouseRightButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            OpenMenu(fromTray: false);
+        };
 
         Loaded += (_, _) => { Reposition(); ScheduleSelfTrim(); };
         SizeChanged += (_, _) => { if (!_snapping && _press == Press.None) QueueGeometry(); };
@@ -108,6 +122,16 @@ public partial class MainWindow : Window
         _source?.AddHook(WndProc);
 
         NativeMethods.AddClipboardFormatListener(_hwnd);
+        _trayIcon = new TrayIcon(_hwnd, (int)_monitor.MemoryPercent, ToggleRail, () => OpenMenu(fromTray: true));
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel) return;
+        CloseMenu();
+        _trayIcon?.Dispose();
+        _trayIcon = null;
     }
 
     protected override void OnClosed(EventArgs e)
@@ -181,39 +205,85 @@ public partial class MainWindow : Window
         }));
     }
 
-    private ContextMenu BuildMenu()
+    private Popup BuildMenu(out Button pause)
     {
-        var menu = new ContextMenu();
-        var settings = new MenuItem { Header = "设置" };
-        settings.Click += (_, _) =>
+        var items = new StackPanel { MinWidth = 128 };
+        KeyboardNavigation.SetTabNavigation(items, KeyboardNavigationMode.Cycle);
+        KeyboardNavigation.SetDirectionalNavigation(items, KeyboardNavigationMode.Cycle);
+        var paper = new Border
         {
-            var previous = _beforeMenu;
-            var monitor = NativeMethods.MonitorAt(RailCenter());
-            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
-            {
-                if (monitor is { } area) OpenSettings(area, previous);
-            }));
+            Background = Freeze(new SolidColorBrush(Color.FromRgb(0xFC, 0xF9, 0xF2))),
+            BorderBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xE7, 0xDE, 0xD0))),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(4),
+            Child = items,
+            Focusable = true,
+            FocusVisualStyle = null,
+            UseLayoutRounding = true,
+            SnapsToDevicePixels = true,
+        };
+        var menu = new Popup
+        {
+            AllowsTransparency = true,
+            StaysOpen = false,
+            Placement = PlacementMode.MousePoint,
+            Child = paper,
+        };
+        paper.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape) return;
+            e.Handled = true;
+            CloseMenu();
+        };
+        menu.Opened += (_, _) =>
+        {
+            if (PresentationSource.FromVisual(paper) is not HwndSource source) return;
+            NativeMethods.ForceForeground(source.Handle);
+            Keyboard.Focus(paper);
         };
 
-        var hint = new MenuItem { Header = "也可拖到屏幕中央", FontSize = 11, IsEnabled = false };
-        var pause = new MenuItem { Header = "暂停剪贴板提示" };
-        pause.Click += (_, _) => SetClipboardEnabled(!_settings.ClipboardEnabled);
-        menu.Opened += (_, _) => pause.Header = _settings.ClipboardEnabled ? "暂停剪贴板提示" : "继续剪贴板提示";
+        var style = (Style)FindResource("PopupMenuButton");
+        Button AddItem(string caption, Action action)
+        {
+            var item = new Button { Content = caption, Style = style };
+            item.Click += (_, _) =>
+            {
+                CloseMenu();
+                action();
+            };
+            items.Children.Add(item);
+            return item;
+        }
 
-        var free = new MenuItem { Header = "释放自身内存" };
-        free.Click += (_, _) => TrimSelf();
-
-        var quit = new MenuItem { Header = "退出 FLICK" };
-        quit.Click += (_, _) => Close();
-
-        menu.Items.Add(settings);
-        menu.Items.Add(hint);
-        menu.Items.Add(new Separator());
-        menu.Items.Add(pause);
-        menu.Items.Add(free);
-        menu.Items.Add(new Separator());
-        menu.Items.Add(quit);
+        AddItem("设置", () =>
+        {
+            if (_menuMonitor is { } area) OpenSettings(area, _beforeMenu);
+        });
+        pause = AddItem("暂停剪贴板提示", () => SetClipboardEnabled(!_settings.ClipboardEnabled));
+        AddItem("释放自身内存", TrimSelf);
+        AddItem("退出 FLICK", Close).Foreground = Freeze(new SolidColorBrush(Color.FromRgb(0x88, 0x3D, 0x29)));
         return menu;
+    }
+
+    private void OpenMenu(bool fromTray)
+    {
+        if (_closed || _menu.IsOpen) return;
+        CancelPress();
+        _beforeMenu = NativeMethods.GetForegroundWindow();
+        _menuMonitor = NativeMethods.MonitorAt(fromTray && NativeMethods.TryGetCursor(out var cursor) ? cursor : RailCenter());
+        _menuFromTray = fromTray;
+        _pauseMenuItem.Content = _settings.ClipboardEnabled ? "暂停剪贴板提示" : "继续剪贴板提示";
+        _menu.IsOpen = true;
+    }
+
+    private void CloseMenu()
+    {
+        if (!_menu.IsOpen) return;
+        var restore = PresentationSource.FromVisual(_menu.Child) is HwndSource source
+            && source.Handle == NativeMethods.GetForegroundWindow();
+        _menu.IsOpen = false;
+        if (restore) NativeMethods.RestoreForegroundWindow(_beforeMenu);
     }
 
     private void OpenSettings(NativeMethods.MonitorArea monitor, IntPtr previousWindow)
@@ -234,7 +304,7 @@ public partial class MainWindow : Window
     // ---------------------------------------------------------------- 拖动
     private void OnPointerDown(object sender, MouseButtonEventArgs e)
     {
-        if (_press != Press.None || _hiddenForFullscreen || !NativeMethods.TryGetCursor(out _pointerDown)
+        if (_press != Press.None || !NativeMethods.TryGetCursor(out _pointerDown)
             || !NativeMethods.GetWindowRect(_hwnd, out var bounds)) return;
 
         var button = FlickButton.IsMouseOver;
@@ -433,11 +503,11 @@ public partial class MainWindow : Window
             && Math.Abs(offsetY) <= work.Height * 0.64 / 2;
     }
 
-    private void SetArmed(bool armed)
+    private void SetArmed(bool armed, int duration = 170)
     {
-        if (_armed == armed) return;
-        _armed = armed;
-        const int duration = 170;
+        armed |= _previewArmed;
+        if (_armedVisual == armed) return;
+        _armedVisual = armed;
         var opacity = armed ? 1 : 0;
         Motion.To(RailScale, ScaleTransform.ScaleXProperty, armed ? 1.08 : 1, duration);
         Motion.To(RailScale, ScaleTransform.ScaleYProperty, armed ? 1.07 : 1, duration);
@@ -588,28 +658,45 @@ public partial class MainWindow : Window
     {
         _monitor.Sample();
         if (!_busy) Render();
+        _trayIcon?.UpdateTooltip((int)_monitor.MemoryPercent);
         UpdateFullscreenVisibility();
+    }
+
+    private void ToggleRail()
+    {
+        CloseMenu();
+        _hiddenByTray = IsVisible;
+        _showOverFullscreen = !_hiddenByTray && (_hiddenForFullscreen || NativeMethods.IsForegroundFullscreen());
+        UpdateRailVisibility();
     }
 
     /// <summary>前台是铺满整块屏幕的应用（游戏 / 全屏视频）时自动躲起来。</summary>
     private void UpdateFullscreenVisibility()
     {
+        // 菜单有独立的前台窗口，打开菜单本身不算离开全屏。
+        if (_menu.IsOpen && PresentationSource.FromVisual(_menu.Child) is HwndSource source
+            && source.Handle == NativeMethods.GetForegroundWindow()) return;
+
         var fullscreen = NativeMethods.IsForegroundFullscreen();
         if (fullscreen == _hiddenForFullscreen) return;
 
         _hiddenForFullscreen = fullscreen;
-        if (fullscreen)
+        if (!fullscreen) _showOverFullscreen = false;
+        UpdateRailVisibility();
+    }
+
+    private void UpdateRailVisibility()
+    {
+        var visible = !_hiddenByTray && (!_hiddenForFullscreen || _showOverFullscreen);
+        if (visible == IsVisible) return;
+        if (!visible)
         {
-            Card.ContextMenu.IsOpen = false;
+            if (!_menuFromTray) CloseMenu();
             CancelPress();
-            Reposition();
-            Hide();
         }
-        else
-        {
-            Reposition();
-            Show();
-        }
+        Reposition();
+        if (visible) Show();
+        else Hide();
     }
 
     private async void RunCleanup()
@@ -676,7 +763,11 @@ public partial class MainWindow : Window
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == WM_CLIPBOARDUPDATE)
+        if (_trayIcon?.HandleMessage(msg, lParam) == true)
+        {
+            handled = true;
+        }
+        else if (msg == WM_CLIPBOARDUPDATE)
         {
             RefreshClipboard();
             handled = true;
