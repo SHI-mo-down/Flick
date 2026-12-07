@@ -14,19 +14,24 @@
         SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display">
 
-    <!-- 四周 10 DIP 用于阴影。贴边圆角由 ApplyDockCorners 更新。 -->
-    <Grid Margin="10">
+    <!-- 上下留出缩放和光晕的绘制空间，布局尺寸保持固定。 -->
+    <Grid Margin="10,16" RenderTransformOrigin="0.5,0.5">
+        <Grid.RenderTransform>
+            <ScaleTransform x:Name="RailScale" />
+        </Grid.RenderTransform>
+        <Border x:Name="DragEdge" Margin="-3" BorderThickness="1" BorderBrush="#0B3C3228"
+                CornerRadius="{Binding CornerRadius, ElementName=Card}" IsHitTestVisible="False" />
+        <Border Margin="-2" BorderThickness="2" BorderBrush="#173C3228"
+                CornerRadius="{Binding CornerRadius, ElementName=Card}" IsHitTestVisible="False" />
         <!-- 卡片内部保留亚像素尺寸，避免自定义 DPI 将 9 DIP 高的方块压扁。 -->
         <Border x:Name="Card"
-                Background="#FAF9F5"
                 CornerRadius="9"
                 Padding="4"
                 UseLayoutRounding="False"
                 SnapsToDevicePixels="False">
-            <Border.Effect>
-                <DropShadowEffect Color="#3C3228" BlurRadius="14" ShadowDepth="2"
-                                  Direction="270" Opacity="0.18" />
-            </Border.Effect>
+            <Border.Background>
+                <SolidColorBrush x:Name="CardFill" Color="#FAF9F5" />
+            </Border.Background>
 
             <StackPanel>
                 <!-- 剪贴板字数：小胶囊 -->
@@ -83,12 +88,8 @@
                     <Border.RenderTransform>
                         <ScaleTransform x:Name="FlickScale" />
                     </Border.RenderTransform>
-                    <Border.Effect>
-                        <DropShadowEffect Color="#8A6A52" BlurRadius="6" ShadowDepth="1"
-                                          Direction="270" Opacity="0.16" />
-                    </Border.Effect>
                     <Grid>
-                        <Border x:Name="ArmedButtonTint" Background="#38D97757" CornerRadius="7" Opacity="0" />
+                        <Border x:Name="ArmedButtonTint" Background="#D97757" CornerRadius="7" Opacity="0" />
                         <TextBlock x:Name="FlickText"
                                    Text="FLICK"
                                    FontSize="9"
@@ -100,7 +101,7 @@
                                    Text="松开&#10;打开设置"
                                    FontSize="9"
                                    FontWeight="SemiBold"
-                                   Foreground="#4F4337"
+                                   Foreground="#1F1E1D"
                                    LineHeight="11"
                                    LineStackingStrategy="BlockLineHeight"
                                    TextAlignment="Center"
@@ -111,15 +112,13 @@
                 </Border>
             </StackPanel>
         </Border>
-        <Border x:Name="ArmedOutline"
-                CornerRadius="{Binding CornerRadius, ElementName=Card}"
-                BorderThickness="1"
-                BorderBrush="#D97757"
-                IsHitTestVisible="False"
-                Opacity="0">
-            <Border.Effect>
-                <DropShadowEffect Color="#D97757" BlurRadius="12" ShadowDepth="0" Opacity="0.65" />
-            </Border.Effect>
-        </Border>
+        <Grid x:Name="ArmedGlow" Opacity="0" IsHitTestVisible="False">
+            <Border Margin="-5" BorderThickness="2" BorderBrush="#40D97757"
+                    CornerRadius="{Binding CornerRadius, ElementName=Card}" />
+            <Border Margin="-3" BorderThickness="3" BorderBrush="#A6D97757"
+                    CornerRadius="{Binding CornerRadius, ElementName=Card}" />
+            <Border BorderThickness="1" BorderBrush="#D97757"
+                    CornerRadius="{Binding CornerRadius, ElementName=Card}" />
+        </Grid>
     </Grid>
 </Window>

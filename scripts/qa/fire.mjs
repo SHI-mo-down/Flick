@@ -246,6 +246,33 @@ const TASKS = {
     build: 'src/Flick.App',
     artifact: 'src/Flick.App/bin/Release/net10.0-windows/Flick.exe',
   },
+
+  // ---------------------------------------------------------------- v1.5：分档清理 + 性能 + 上膛加强
+  'perf-tiers': {
+    kind: 'code',
+    project: 'src/Flick.App',
+    files: [
+      'design/refine/rail.html',
+      'src/Flick.App/Services/MemoryCleaner.cs',
+      'src/Flick.App/SettingsWindow.xaml',
+      'src/Flick.App/MainWindow.xaml.cs',
+      'docs/15-分档清理与性能.md',
+    ],
+    contains: [
+      ['src/Flick.App/Services/MemoryCleaner.cs', 'NtSetSystemInformation', '全局内存接口没实现'],
+      ['src/Flick.App/Services/MemoryCleaner.cs', 'runas', '提权链路没实现'],
+      ['src/Flick.App/SettingsWindow.xaml', 'CleanModeSelector', '设置页没有分档选择器'],
+      ['src/Flick.App/MainWindow.xaml.cs', 'ApplyDockCorners', '贴边直角逻辑被删了'],
+      ['src/Flick.App/MainWindow.xaml.cs', 'CellCount = 6', '格子数不是 6'],
+    ],
+    notContains: [
+      ['src/Flick.App/MainWindow.xaml.cs', '_hotZone.Present(', '热区浮层又回来了'],
+    ],
+    lightColor: 'src/Flick.App/MainWindow.xaml.cs',
+    maxWidth: 54,
+    build: 'src/Flick.App',
+    artifact: 'src/Flick.App/bin/Release/net10.0-windows/Flick.exe',
+  },
 };
 
 // ------------------------------------------------------------------ 基础工具

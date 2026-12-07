@@ -15,6 +15,7 @@ internal sealed class AppSettings
 
     public bool Autostart { get; set; }
     public bool ClipboardEnabled { get; set; } = true;
+    public string CleanMode { get; set; } = MemoryCleaner.Gentle;
     public string DockSide { get; set; } = "right";
     public string? DockScreenKey { get; set; }
     public double DockVertical { get; set; } = 0.5;
@@ -36,6 +37,8 @@ internal sealed class AppSettings
         try
         {
             var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsPath), JsonOptions) ?? new();
+            if (settings.CleanMode is not (MemoryCleaner.Standard or MemoryCleaner.Thorough))
+                settings.CleanMode = MemoryCleaner.Gentle;
             if (settings.DockSide != "left") settings.DockSide = "right";
             settings.DockVertical = double.IsFinite(settings.DockVertical)
                 ? Math.Clamp(settings.DockVertical, 0, 1)

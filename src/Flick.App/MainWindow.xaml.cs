@@ -1,4 +1,7 @@
 // 维护竖轨仪表、剪贴板、清理以及拖动停靠和设置入口。
+using System.ComponentModel;
+using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -23,7 +26,6 @@ public partial class MainWindow : Window
     private const double CellGap = 3;
 
     private const double ShadowPad = 10;
-    private const double SideGap = 20;
     private const double VerticalGap = 12;
     private const double DragThreshold = 6;
 
@@ -47,6 +49,10 @@ public partial class MainWindow : Window
     private bool _hiddenForFullscreen;
     private bool _captured;
     private bool _armed;
+    // 帧探针：只在设置 FLICK_FRAME_LOG 环境变量时启用，用于量化拖动掉帧
+    private readonly System.Diagnostics.Stopwatch _frameClock = new();
+    private readonly List<double> _frameGaps = new();
+    private NativeMethods.MonitorArea? _dragMonitor;
     private bool _geometryQueued;
     private bool _snapping;
     private bool _closed;
@@ -241,11 +247,25 @@ public partial class MainWindow : Window
 
         StopSnap();
         ApplyDockCorners(docked: false);
+        if (!button && Environment.GetEnvironmentVariable("FLICK_FRAME_LOG") == "1")
+        {
+            _frameGaps.Clear();
+            _frameClock.Restart();
+        }
         _pressScale = WindowScale();
         _grabDip = (_pointerDown - new Point(bounds.Left, bounds.Top)) / _pressScale;
         _press = button ? Press.Button : Press.Rail;
         if (button) SetButtonPressed(true);
-        else Card.Cursor = Cursors.SizeAll;
+        else
+        {
+            Card.Cursor = Cursors.SizeAll;
+            // HWND 移位不会使 WPF 的视觉树失效。按住时保持动画时钟推进，避免渲染回调降频。
+            DragEdge.BeginAnimation(OpacityProperty, new DoubleAnimation(0.90, 1, TimeSpan.FromSeconds(1))
+            {
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever
+            });
+        }
         CompositionTarget.Rendering += TrackPress;
     }
 
@@ -265,6 +285,11 @@ public partial class MainWindow : Window
         }
 
         // 按渲染帧合并窗口移动，松手和捕获丢失由 WPF 输入事件处理。
+        if (_frameClock.IsRunning)
+        {
+            _frameGaps.Add(_frameClock.Elapsed.TotalMilliseconds);
+            _frameClock.Restart();
+        }
         UpdatePress(pointer);
 
         // 没抓住鼠标时，MouseUp 送不到我们这里，用按键状态兜底收尾
@@ -290,7 +315,10 @@ public partial class MainWindow : Window
         }
 
         var center = RailCenter();
-        var target = NativeMethods.MonitorAt(center) is { } monitor && ZoneContains(monitor, center)
+        if (_dragMonitor is not { } current || center.X < current.Work.Left || center.X >= current.Work.Right
+            || center.Y < current.Work.Top || center.Y >= current.Work.Bottom)
+            _dragMonitor = NativeMethods.MonitorAt(center);
+        var target = _dragMonitor is { } monitor && ZoneContains(monitor, center)
             ? monitor
             : (NativeMethods.MonitorArea?)null;
         SetArmed(target.HasValue);
@@ -352,12 +380,36 @@ public partial class MainWindow : Window
 
     private void ClearPress()
     {
+        WriteFrameLog();
         _press = Press.None;
         _captured = false;
+        _dragMonitor = null;
         CompositionTarget.Rendering -= TrackPress;
+        DragEdge.BeginAnimation(OpacityProperty, null);
         SetArmed(false);
         Card.ClearValue(CursorProperty);
         if (Card.IsMouseCaptured) Card.ReleaseMouseCapture();
+    }
+
+    private void WriteFrameLog()
+    {
+        if (!_frameClock.IsRunning) return;
+        _frameClock.Stop();
+        if (_press != Press.Dragging || _frameGaps.Count <= 3) return;
+
+        _frameGaps.Sort();
+        var count = _frameGaps.Count;
+        var average = _frameGaps.Average();
+        try
+        {
+            var directory = Directory.CreateDirectory(Path.Combine("docs", "tmp"));
+            File.WriteAllText(Path.Combine(directory.FullName, "frames.txt"),
+                $"帧数 {count}\n平均 {average:F1} ms\nP50 {_frameGaps[count / 2]:F1} ms\n" +
+                $"P95 {_frameGaps[(int)(count * 0.95)]:F1} ms\n最大 {_frameGaps[^1]:F1} ms\n" +
+                $"预估 FPS(按平均) {1000.0 / average:F0}\n");
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     private double WindowScale()
@@ -385,12 +437,28 @@ public partial class MainWindow : Window
     {
         if (_armed == armed) return;
         _armed = armed;
-        var duration = armed ? 150 : 140;
+        const int duration = 170;
         var opacity = armed ? 1 : 0;
-        Motion.To(ArmedOutline, OpacityProperty, opacity, duration);
+        Motion.To(RailScale, ScaleTransform.ScaleXProperty, armed ? 1.08 : 1, duration);
+        Motion.To(RailScale, ScaleTransform.ScaleYProperty, armed ? 1.07 : 1, duration);
+        Motion.To(ArmedGlow, OpacityProperty, opacity, duration);
         Motion.To(ArmedButtonTint, OpacityProperty, opacity, duration);
         Motion.To(ArmedHint, OpacityProperty, opacity, duration);
         Motion.To(FlickText, OpacityProperty, 1 - opacity, duration);
+        var fill = armed ? Color.FromRgb(0xFA, 0xE3, 0xD8) : Color.FromRgb(0xFA, 0xF9, 0xF5);
+        if (Motion.Duration(duration) == 0)
+        {
+            CardFill.BeginAnimation(SolidColorBrush.ColorProperty, null);
+            CardFill.Color = fill;
+        }
+        else
+        {
+            CardFill.BeginAnimation(SolidColorBrush.ColorProperty,
+                new ColorAnimation(CardFill.Color, fill, TimeSpan.FromMilliseconds(duration))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+        }
     }
 
     private void SnapTo(Point target)
@@ -449,14 +517,15 @@ public partial class MainWindow : Window
     {
         var once = new DispatcherTimer(TimeSpan.FromSeconds(4), DispatcherPriority.ApplicationIdle, (s, e) =>
         {
+            if (!_closed && (_press != Press.None || _busy)) return;
             ((DispatcherTimer)s!).Stop();
-            TrimSelf();
+            if (!_closed) TrimSelf();
         }, Dispatcher);
         once.Start();
 
         // 之后每 5 分钟放一次，让它长期待在 30–50MB 区间而不是一路涨
         var periodic = new DispatcherTimer(TimeSpan.FromMinutes(5), DispatcherPriority.ApplicationIdle,
-            (_, _) => TrimSelf(), Dispatcher);
+            (_, _) => { if (!_closed && _press == Press.None && !_busy) TrimSelf(); }, Dispatcher);
         periodic.Start();
     }
 
@@ -551,26 +620,55 @@ public partial class MainWindow : Window
         FlickButton.Background = SoftHoverBrush;
         FlickText.Text = "写回中…";
 
-        var before = _monitor.AvailableBytes;
+        var app = Application.Current;
+        app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var mode = _settings.CleanMode;
         var foreground = ForegroundPid();
+        try
+        {
+            var result = await Task.Run(() => MemoryCleaner.RunAsync(mode, foreground));
+            if (_closed) return;
+            if (result is null) FlickText.Text = "已取消";
+            else
+            {
+                // 留出脏页写回时间，再按清理开始时的可用内存报数。
+                await Task.Delay(1200);
+                if (_closed) return;
+                _monitor.Sample();
+                Render();
+                RefreshClipboard();
 
-        // T1：只清"同用户、非前台、非系统"的进程，全程不需要管理员
-        await Task.Run(() => MemoryCleaner.Trim(Environment.ProcessId, foreground));
-
-        // 脏页要先写回磁盘才会转成可用的备用页，这一步急不得（实测 0.8–1.5s）
-        await Task.Delay(1200);
-        if (_closed) return;
-        _monitor.Sample();
-        Render();
-        RefreshClipboard();
-
-        var delta = (long)_monitor.AvailableBytes - (long)before;
-        FlickText.Text = delta > 0 ? $"↓{delta / 1073741824.0:0.0}G" : "—";
+                var errors = result.Steps.Where(step => step.Error is not null).ToArray();
+                FlickButton.ToolTip = errors.Length == 0
+                    ? null
+                    : string.Join(Environment.NewLine, errors.Select(step => $"{step.Name} · {step.Error}"));
+                var delta = result.AvailableBefore is { } before
+                    ? (long)_monitor.AvailableBytes - (long)before
+                    : result.ReleasedBytes ?? 0;
+                FlickText.Text = errors.Length == result.Steps.Length ? "清理失败"
+                    : errors.Length > 0 ? "部分完成"
+                    : delta > 0 ? $"↓{delta / 1073741824.0:0.0}G" : "—";
+            }
+        }
+        catch (Exception e) when (e is Win32Exception or IOException or UnauthorizedAccessException
+            or JsonException or InvalidOperationException)
+        {
+            if (_closed) return;
+            FlickButton.ToolTip = e.Message;
+            FlickText.Text = "清理失败";
+        }
+        finally
+        {
+            // 用户退出竖轨后，父进程仍需等清理实例收尾并删除结果。
+            if (_closed) app.Shutdown();
+            else app.ShutdownMode = ShutdownMode.OnMainWindowClose;
+        }
 
         await Task.Delay(2200);
         if (_closed) return;
 
         FlickText.Text = "FLICK";
+        FlickButton.ToolTip = null;
         _busy = false;
         UpdateFlickBackground();
         Render();

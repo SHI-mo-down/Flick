@@ -1,5 +1,6 @@
 // 在同一 Windows 登录会话中只启动一条 FLICK 竖轨。
 using System.Windows;
+using Flick.Services;
 
 namespace Flick;
 
@@ -9,6 +10,12 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        if (e.Args is ["--clean", ..])
+        {
+            Shutdown(MemoryCleaner.RunWorker(e.Args));
+            return;
+        }
+
         _instance = new Mutex(false, @"Local\FLICK_SINGLE_INSTANCE", out var firstInstance);
         if (!firstInstance)
         {

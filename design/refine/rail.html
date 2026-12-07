@@ -7,10 +7,12 @@
   <style>
     :root {
       --card: #FAF9F5;
+      --armed-card: #FAE3D8;
       --panel: #CFC0AE;
       --off: #FFF9EF;
       --coral: #D97757;
       --ink: #4F4337;
+      --deep-ink: #1F1E1D;
       --button: #EEE4D8;
       --line: #D9CCBB;
       --desktop: #E5DED2;
@@ -25,7 +27,7 @@
       height: 700px;
       padding: 20px 32px 18px;
       display: grid;
-      grid-template-rows: 44px 450px min-content;
+      grid-template-rows: 44px 410px min-content;
       gap: 14px;
     }
     header { display: flex; align-items: baseline; justify-content: space-between; }
@@ -69,7 +71,7 @@
       scrollbar-gutter: stable both-edges;
     }
     .detail-scroll:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
-    .detail-pair { padding: 14px 0 9px; }
+    .detail-pair { padding: 34px 0; }
     .detail-pair .sample { display: grid; justify-items: center; }
     .detail-pair .sample + .sample { border-left: 1px solid var(--line); }
     .detail-pair .rail { zoom: 3; }
@@ -84,22 +86,28 @@
       padding: 4px;
       border-radius: 9px 0 0 9px;
       background: var(--card);
-      box-shadow: 0 2px 10px #3C32282E;
+      box-shadow: 0 0 0 2px #3C322817, 0 0 0 3px #3C32280B;
       text-align: center;
       font: 600 9px/12px var(--ui-font);
+      transition: transform 170ms ease-out, background-color 170ms ease-out;
     }
     .armed .rail {
       border-radius: 9px;
-      box-shadow: 0 0 12px #D97757A6, 0 2px 10px #3C32282E;
+      background: var(--armed-card);
+      transform: scale(1.08, 1.07);
     }
-    .armed .rail::after {
+    .rail::after {
       content: "";
       position: absolute;
       inset: 0;
       border: 1px solid var(--coral);
       border-radius: inherit;
+      box-shadow: 0 0 0 3px #D97757A6, 0 0 0 5px #D9775740;
       pointer-events: none;
+      opacity: 0;
+      transition: opacity 170ms ease-out;
     }
+    .armed .rail::after { opacity: 1; }
     .clip, .button { display: grid; place-items: center; border-radius: 7px; }
     .clip { background: #FFFCF7; border: 1px solid var(--line); color: #1F1E1D; }
     .panel { padding: 3px; border-radius: 6px; background: var(--panel); }
@@ -107,11 +115,16 @@
     .cell { height: 9px; border-radius: 2px; background: var(--off); }
     .cpu .cell:nth-child(n+5), .memory .cell:nth-child(n+2) { background: var(--coral); }
     .label { margin-top: 3px; }
-    .button { background: var(--button); box-shadow: 0 1px 4px #8A6A5229; }
-    .armed .button { background: linear-gradient(#D9775738, #D9775738), var(--button); }
-    .release-hint { display: none; line-height: 11px; }
-    .armed .flick-label { display: none; }
-    .armed .release-hint { display: block; }
+    .button { background: var(--button); transition: background-color 170ms ease-out; }
+    .button span { grid-area: 1 / 1; transition: opacity 170ms ease-out; }
+    .armed .button { background: var(--coral); }
+    .release-hint { opacity: 0; color: var(--deep-ink); line-height: 11px; }
+    .armed .flick-label { opacity: 0; }
+    .armed .release-hint { opacity: 1; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .rail, .rail::after, .button, .button span { transition: none; }
+    }
 
     table { width: 100%; border-collapse: collapse; font-size: 12px; line-height: 19px; }
     caption { text-align: left; font-size: 14px; font-weight: 650; margin-bottom: 3px; }
@@ -143,7 +156,7 @@
         <div class="screen sample"></div>
       </figure>
       <figure>
-        <figcaption><strong>上膛</strong><span>1:1</span></figcaption>
+        <figcaption><strong>上膛</strong><span>缩放 1.08 × 1.07</span></figcaption>
         <div class="screen sample armed"></div>
       </figure>
       <figure class="detail">
@@ -159,7 +172,7 @@
     </section>
 
     <table>
-      <caption>相邻色层的 WCAG 对比度</caption>
+      <caption>色值与对比度</caption>
       <thead>
         <tr><th scope="col">相邻色层</th><th scope="col">HEX</th><th scope="col">实测</th><th scope="col">下限</th></tr>
       </thead>
@@ -168,6 +181,11 @@
           <th scope="row">卡片底 / 分组面板</th>
           <td><span class="chip" style="--swatch:var(--card)">#FAF9F5</span><span class="chip" style="--swatch:var(--panel)">#CFC0AE</span></td>
           <td>1.69∶1</td><td>1.35∶1</td>
+        </tr>
+        <tr>
+          <th scope="row">上膛卡片底 / 分组面板</th>
+          <td><span class="chip" style="--swatch:var(--armed-card)">#FAE3D8</span><span class="chip" style="--swatch:var(--panel)">#CFC0AE</span></td>
+          <td>1.44∶1</td><td>1.35∶1</td>
         </tr>
         <tr>
           <th scope="row">分组面板 / 未点亮格</th>
@@ -183,6 +201,11 @@
           <th scope="row">标签文字 / 分组面板</th>
           <td><span class="chip" style="--swatch:var(--ink)">#4F4337</span><span class="chip" style="--swatch:var(--panel)">#CFC0AE</span></td>
           <td>5.39∶1</td><td>4.50∶1</td>
+        </tr>
+        <tr>
+          <th scope="row">松手提示 / 珊瑚按钮</th>
+          <td><span class="chip" style="--swatch:var(--deep-ink)">#1F1E1D</span><span class="chip" style="--swatch:var(--coral)">#D97757</span></td>
+          <td>5.33∶1</td><td>4.50∶1</td>
         </tr>
       </tbody>
     </table>
