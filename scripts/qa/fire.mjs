@@ -195,6 +195,30 @@ const TASKS = {
     build: 'src/Flick.App',
     artifact: 'src/Flick.App/bin/Release/net10.0-windows/Flick.exe',
   },
+
+  // ---------------------------------------------------------------- v1.3：UI 精修（缩小 + 提对比）
+  'ui-v2': {
+    kind: 'code',
+    project: 'src/Flick.App',
+    files: [
+      'design/refine/rail.html',
+      'src/Flick.App/MainWindow.xaml',
+      'src/Flick.App/MainWindow.xaml.cs',
+      'docs/13-UI精修说明.md',
+    ],
+    contains: [
+      ['src/Flick.App/MainWindow.xaml', 'ApplyDockCorners', ''],
+      ['src/Flick.App/MainWindow.xaml.cs', 'ApplyDockCorners', '贴边直角逻辑被删掉了'],
+      ['src/Flick.App/MainWindow.xaml.cs', 'CellCount = 6', '格子数不是 6'],
+    ],
+    render: {
+      html: 'design/refine/rail.html', shot: 'assets/shots/refine.png',
+      w: 900, h: 700, dsf: 2, label: 'UI 参考稿',
+    },
+    maxWidth: 54,
+    build: 'src/Flick.App',
+    artifact: 'src/Flick.App/bin/Release/net10.0-windows/Flick.exe',
+  },
 };
 
 // ------------------------------------------------------------------ 基础工具
@@ -372,8 +396,35 @@ if (task.kind === 'code') {
   for (const [file, needle, msg] of task.contains) {
     if (!fs.existsSync(P(file))) { bad(`${msg}（${file} 不存在）`); continue; }
     const src = fs.readFileSync(P(file), 'utf8');
-    if (!src.includes(needle)) bad(`${msg}：${file} 里找不到 «${needle}»`);
+    if (!src.includes(needle)) bad(`${msg || `缺少 ${needle}`}：${file} 里找不到 «${needle}»`);
     else ok(`${path.basename(file)} 含 «${needle}»`);
+  }
+
+  // 尺寸闸门：卡片宽度必须收回到 56 DIP 以内
+  if (task.maxWidth) {
+    const xaml = fs.readFileSync(P('src/Flick.App/MainWindow.xaml'), 'utf8');
+    const m = xaml.match(/Width="(\d+(?:\.\d+)?)"/);
+    if (!m) bad('MainWindow.xaml 里找不到 Width');
+    else {
+      const winW = Number(m[1]);
+      const cardW = winW - 2 * 10;   // 两侧各 10 DIP 阴影留白
+      if (cardW > task.maxWidth) bad(`卡片宽 ${cardW} DIP 超过上限 ${task.maxWidth}`);
+      else ok(`卡片宽 ${cardW} DIP ≤ ${task.maxWidth}`);
+    }
+  }
+
+  if (task.render) {
+    const r = task.render;
+    if (!fs.existsSync(P(r.html))) bad(`${r.label} 参考稿不存在`);
+    else if (browser) {
+      const res = shoot(browser, r.html, r.shot, r.w, r.h, r.dsf);
+      if (!res.ok) bad(`${r.label} 渲染失败: ${res.err}`);
+      else {
+        const info = pngInfo(P(r.shot));
+        if (info.bad || info.bytes < 20000) bad(`${r.label} 截图异常`);
+        else ok(`${r.label} 渲染通过 ${info.w}x${info.h}`);
+      }
+    }
   }
 
   if (task.build) {

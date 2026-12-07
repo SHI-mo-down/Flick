@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="FLICK"
-        Width="80"
+        Width="72"
         SizeToContent="Height"
         WindowStyle="None"
         AllowsTransparency="True"
@@ -14,12 +14,15 @@
         SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display">
 
-    <!-- 外面这 10px 是给阴影留的画布，视觉上不可见 -->
+    <!-- 四周 10 DIP 用于阴影。贴边圆角由 ApplyDockCorners 更新。 -->
     <Grid Margin="10">
+        <!-- 卡片内部保留亚像素尺寸，避免自定义 DPI 将 9 DIP 高的方块压扁。 -->
         <Border x:Name="Card"
-                Background="#F7F3EA"
-                CornerRadius="11"
-                Padding="5,6,5,6"
+                Background="#FAF9F5"
+                CornerRadius="9"
+                Padding="4"
+                UseLayoutRounding="False"
+                SnapsToDevicePixels="False"
                 RenderTransformOrigin="0.5,0.5">
             <Border.RenderTransform>
                 <ScaleTransform x:Name="RailScale" />
@@ -31,50 +34,54 @@
 
             <StackPanel>
                 <!-- 剪贴板字数：小胶囊 -->
-                <Border Background="#FCF9F2"
-                        BorderBrush="#E7DED0"
+                <Border Background="#FFFCF7"
+                        BorderBrush="#D9CCBB"
                         BorderThickness="1"
-                        CornerRadius="8"
-                        Height="24"
-                        Margin="0,0,0,6">
-                    <TextBlock x:Name="ClipLine"
-                               Text="—"
-                               FontSize="10"
-                               FontWeight="SemiBold"
-                               Foreground="#8A8780"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center" />
+                        CornerRadius="7"
+                        Height="20"
+                        Margin="0,0,0,5">
+                    <Viewbox StretchDirection="DownOnly" Margin="1,0">
+                        <TextBlock x:Name="ClipLine"
+                                   Text="—"
+                                   FontSize="9"
+                                   FontWeight="SemiBold"
+                                   Foreground="#68594A" />
+                    </Viewbox>
                 </Border>
 
                 <!-- CPU 分组 -->
-                <Border Background="#EFE9DC" CornerRadius="9" Padding="5,6,5,5" Margin="0,0,0,6">
+                <Border Background="#E0D6C7" CornerRadius="6" Padding="3" Margin="0,0,0,5">
                     <StackPanel>
                         <StackPanel x:Name="CpuMeter" />
                         <TextBlock Text="CPU"
                                    FontSize="9"
-                                   Foreground="#6E6B64"
+                                   FontWeight="SemiBold"
+                                   Foreground="#4F4337"
+                                   Height="12"
                                    HorizontalAlignment="Center"
-                                   Margin="0,6,0,0" />
+                                   Margin="0,3,0,0" />
                     </StackPanel>
                 </Border>
 
                 <!-- 内存分组 -->
-                <Border Background="#EFE9DC" CornerRadius="9" Padding="5,6,5,5" Margin="0,0,0,6">
+                <Border Background="#E0D6C7" CornerRadius="6" Padding="3" Margin="0,0,0,5">
                     <StackPanel>
                         <StackPanel x:Name="MemMeter" />
                         <TextBlock Text="内存"
                                    FontSize="9"
-                                   Foreground="#6E6B64"
+                                   FontWeight="SemiBold"
+                                   Foreground="#4F4337"
+                                   Height="12"
                                    HorizontalAlignment="Center"
-                                   Margin="0,6,0,0" />
+                                   Margin="0,3,0,0" />
                     </StackPanel>
                 </Border>
 
                 <!-- FLICK 按钮 -->
                 <Border x:Name="FlickButton"
-                        Height="32"
-                        CornerRadius="9"
-                        Background="#FCF9F2"
+                        Height="28"
+                        CornerRadius="7"
+                        Background="#EEE4D8"
                         Cursor="Hand"
                         RenderTransformOrigin="0.5,0.5">
                     <Border.RenderTransform>
@@ -88,7 +95,7 @@
                                Text="FLICK"
                                FontSize="9"
                                FontWeight="SemiBold"
-                               Foreground="#C2603F"
+                               Foreground="#4F4337"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center" />
                 </Border>

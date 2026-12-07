@@ -20,17 +20,19 @@ public partial class MainWindow : Window
     private const int WM_SETTINGCHANGE = 0x001A;
     private const int SPI_SETWORKAREA = 0x002F;
     private const int CellCount = 6;
+    private const double CellHeight = 9;
+    private const double CellGap = 3;
 
     private const double ShadowPad = 10;
     private const double SideGap = 20;
     private const double VerticalGap = 12;
     private const double DragThreshold = 6;
 
-    private static readonly Brush SunkenBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xDD, 0xD5, 0xC6)));
-    private static readonly Brush SoftBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xFC, 0xF9, 0xF2)));
-    private static readonly Brush SoftHoverBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xF6, 0xE7, 0xDC)));
+    private static readonly Brush SunkenBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x34, 0x2D, 0x27)));
+    private static readonly Brush SoftBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xEE, 0xE4, 0xD8)));
+    private static readonly Brush SoftHoverBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xE6, 0xD6, 0xC8)));
     private static readonly Brush InkBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x1F, 0x1E, 0x1D)));
-    private static readonly Brush PlaceholderBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x8A, 0x87, 0x80)));
+    private static readonly Brush PlaceholderBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x68, 0x59, 0x4A)));
 
     /// <summary>越往上越红：底下珊瑚，顶上深红。低占用时只看得到珊瑚那一段。</summary>
     private static readonly Brush[] Fills = BuildFills();
@@ -146,7 +148,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void ApplyDockCorners(bool docked)
     {
-        const double r = 11;
+        const double r = 9;
         Card.CornerRadius = !docked
             ? new CornerRadius(r)
             : _settings.DockSide == "left"
@@ -492,10 +494,10 @@ public partial class MainWindow : Window
         {
             var cell = new Border
             {
-                Height = 10,
-                CornerRadius = new CornerRadius(3),
+                Height = CellHeight,
+                CornerRadius = new CornerRadius(2),
                 Background = SunkenBrush,
-                Margin = new Thickness(0, 0, 0, i == CellCount - 1 ? 0 : 5)
+                Margin = new Thickness(0, 0, 0, i == CellCount - 1 ? 0 : CellGap)
             };
             cells[i] = cell;
             panel.Children.Add(cell);
