@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     private const double ShadowPad = 10;
     private const double VerticalGap = 12;
     private const double DragThreshold = 6;
+    private const long TrimThresholdBytes = 64L * 1024 * 1024;
 
     private static readonly Brush SunkenBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0xF9, 0xEF)));
     private static readonly Brush LitBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xD9, 0x77, 0x57)));
@@ -56,6 +57,7 @@ public partial class MainWindow : Window
     private bool _showOverFullscreen;
     private bool _captured;
     private bool _armedVisual;
+    private int _tickCount;
     // 帧探针：只在设置 FLICK_FRAME_LOG 环境变量时启用，用于量化拖动掉帧
     private readonly System.Diagnostics.Stopwatch _frameClock = new();
     private readonly List<double> _frameGaps = new();
@@ -295,7 +297,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var window = new SettingsWindow(_settings, SetClipboardEnabled, TrimSelf, Close, monitor, previousWindow);
+        var window = new SettingsWindow(_settings, SetClipboardEnabled, Close, monitor, previousWindow);
         _settingsWindow = window;
         window.Closed += (_, _) => _settingsWindow = null;
         window.Open();
@@ -593,10 +595,27 @@ public partial class MainWindow : Window
         }, Dispatcher);
         once.Start();
 
-        // 之后每 5 分钟放一次，让它长期待在 30–50MB 区间而不是一路涨
-        var periodic = new DispatcherTimer(TimeSpan.FromMinutes(5), DispatcherPriority.ApplicationIdle,
-            (_, _) => { if (!_closed && _press == Press.None && !_busy) TrimSelf(); }, Dispatcher);
+        // 之后改成按需：每分钟检查一次工作集，超过阈值才放，
+        // 避免固定周期把刚用热的分页又踢出去
+        var periodic = new DispatcherTimer(TimeSpan.FromMinutes(1), DispatcherPriority.ApplicationIdle,
+            (_, _) => TrimIfHeavy(), Dispatcher);
         periodic.Start();
+    }
+
+    /// <summary>
+    /// 工作集超过阈值才释放。WPF 的私有内存基本不动（约 120MB），
+    /// 但工作集会在两次释放之间从 17MB 一路爬回 100MB 以上。
+    /// </summary>
+    private void TrimIfHeavy()
+    {
+        if (_closed || _press != Press.None || _busy) return;
+        long workingSet;
+        using (var self = System.Diagnostics.Process.GetCurrentProcess())
+        {
+            workingSet = self.WorkingSet64;
+        }
+        if (workingSet < TrimThresholdBytes) return;
+        TrimSelf();
     }
 
     private void TrimSelf()
@@ -660,6 +679,7 @@ public partial class MainWindow : Window
         if (!_busy) Render();
         _trayIcon?.UpdateTooltip((int)_monitor.MemoryPercent);
         UpdateFullscreenVisibility();
+        if (++_tickCount % 15 == 0) TrimIfHeavy();
     }
 
     private void ToggleRail()

@@ -334,6 +334,36 @@ const TASKS = {
     build: 'src/Flick.App',
     artifact: 'src/Flick.App/bin/Release/net10.0-windows/Flick.exe',
   },
+
+  // ---------------------------------------------------------------- v1.8：按钮合并
+  'settings-v3': {
+    kind: 'code',
+    project: 'src/Flick.App',
+    files: [
+      'src/Flick.App/SettingsWindow.xaml',
+      'design/refine/settings.html',
+      'docs/19-按钮合并.md',
+    ],
+    contains: [
+      ['src/Flick.App/SettingsWindow.xaml', 'CleanModeSelector', '分档选择器不见了'],
+      ['design/refine/settings.html', 'data-settings-refine', '参考稿标记丢了'],
+      ['src/Flick.App/MainWindow.xaml.cs', 'ApplyDockCorners', '贴边直角逻辑被删了'],
+      ['src/Flick.App/MainWindow.xaml.cs', 'CellCount = 6', '格子数不是 6'],
+    ],
+    notContains: [
+      ['src/Flick.App/SettingsWindow.xaml', '释放自身内存', '设置页还留着多余的按钮'],
+      ['src/Flick.App/SettingsWindow.xaml', 'ComboBox', '又用回系统下拉框了'],
+      ['src/Flick.App/MainWindow.xaml.cs', '_hotZone.Present(', '热区浮层又回来了'],
+    ],
+    lightColor: 'src/Flick.App/MainWindow.xaml.cs',
+    maxWidth: 54,
+    render: {
+      html: 'design/refine/settings.html', shot: 'assets/shots/settings-v3.png',
+      w: 900, h: 700, dsf: 2, label: '设置页参考稿 v3',
+    },
+    build: 'src/Flick.App',
+    artifact: 'src/Flick.App/bin/Release/net10.0-windows/Flick.exe',
+  },
 };
 
 // ------------------------------------------------------------------ 基础工具

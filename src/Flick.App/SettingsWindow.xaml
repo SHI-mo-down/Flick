@@ -28,6 +28,9 @@
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
         <Style x:Key="QuietButton" TargetType="Button">
+            <Style.Resources>
+                <CornerRadius x:Key="QuietButtonRadius">8</CornerRadius>
+            </Style.Resources>
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="Foreground" Value="{StaticResource Ink}" />
@@ -40,7 +43,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Surface" CornerRadius="8" BorderThickness="1"
+                        <Border x:Name="Surface" CornerRadius="{DynamicResource QuietButtonRadius}" BorderThickness="1"
                                 BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -65,7 +68,10 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="OutlinedButton" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+        <Style x:Key="TaskAction" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+            <Style.Resources>
+                <CornerRadius x:Key="QuietButtonRadius">9</CornerRadius>
+            </Style.Resources>
             <Setter Property="Background" Value="{StaticResource White}" />
             <Setter Property="BorderBrush" Value="{StaticResource Line}" />
         </Style>
@@ -202,21 +208,11 @@
                                      AutomationProperties.HelpText="清理全局缓存和工作集，可能暂时增加磁盘活动。" />
                     </UniformGrid>
                 </Grid>
-                <StackPanel Margin="0,0,0,8">
-                    <TextBlock x:Name="ModeDescription" Style="{StaticResource Hint}" Height="16" />
-                    <TextBlock x:Name="TaskStatus" Text="正在检查授权…" Style="{StaticResource Hint}"
-                               Height="16" AutomationProperties.LiveSetting="Polite" />
-                </StackPanel>
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="8" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Button Content="释放自身内存" Style="{StaticResource OutlinedButton}" Click="OnSelfTrimClick" />
-                    <Button x:Name="TaskButton" Grid.Column="2" Content="启用彻底清理" IsEnabled="False"
-                            Style="{StaticResource OutlinedButton}" Click="OnTaskButtonClick" />
-                </Grid>
+                <TextBlock x:Name="ModeDescription" Style="{StaticResource Hint}" Height="16" Margin="0,0,0,8" />
+                <Button x:Name="TaskButton" Content="启用彻底清理" IsEnabled="False" HorizontalAlignment="Left"
+                        MinWidth="120" Height="30" Style="{StaticResource TaskAction}" Click="OnTaskButtonClick" />
+                <TextBlock x:Name="TaskStatus" Text="正在检查授权…" Style="{StaticResource Hint}"
+                           Height="16" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
             <Grid Height="44" VerticalAlignment="Bottom">
                 <Border Height="1" VerticalAlignment="Top" Background="{StaticResource Line}" />

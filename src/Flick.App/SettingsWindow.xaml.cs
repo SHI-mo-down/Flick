@@ -15,7 +15,6 @@ public partial class SettingsWindow : Window
 {
     private readonly AppSettings _settings;
     private readonly Action<bool> _setClipboard;
-    private readonly Action _trimSelf;
     private readonly Action _quit;
     private readonly IntPtr _previousWindow;
     private readonly string _screenKey;
@@ -26,12 +25,11 @@ public partial class SettingsWindow : Window
     private bool _closing;
     private bool _restoreFocus;
 
-    internal SettingsWindow(AppSettings settings, Action<bool> setClipboard, Action trimSelf, Action quit,
+    internal SettingsWindow(AppSettings settings, Action<bool> setClipboard, Action quit,
         NativeMethods.MonitorArea monitor, IntPtr previousWindow)
     {
         _settings = settings;
         _setClipboard = setClipboard;
-        _trimSelf = trimSelf;
         _quit = quit;
         _previousWindow = previousWindow;
         _screenKey = monitor.ScreenKey;
@@ -78,7 +76,7 @@ public partial class SettingsWindow : Window
 
         if (!_taskInstalled) SaveMode(MemoryCleaner.Gentle);
         SetTaskControls();
-        TaskStatus.Text = _taskInstalled ? "已启用，清理时可直接运行" : "标准和彻底共用一次管理员授权";
+        TaskStatus.Text = TaskDescription;
     }
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
@@ -97,7 +95,6 @@ public partial class SettingsWindow : Window
     }
 
     private void OnCloseClick(object sender, RoutedEventArgs e) => Dismiss();
-    private void OnSelfTrimClick(object sender, RoutedEventArgs e) => _trimSelf();
     private void OnQuitClick(object sender, RoutedEventArgs e) => _quit();
 
     private void Dismiss()
@@ -169,27 +166,47 @@ public partial class SettingsWindow : Window
 
     private async Task ChangeTask(bool install, string mode)
     {
+        if (_closing || _changingTask) return;
+
         _changingTask = true;
         SetTaskControls();
         TaskStatus.Text = install ? "等待管理员授权…" : "等待授权移除…";
 
-        var status = await Task.Run(() => install ? ElevatedClean.InstallTask() : ElevatedClean.RemoveTask());
-        if (_closing) return;
-        _changingTask = false;
-        if (status.Success)
+        try
         {
-            _taskInstalled = install;
-            SaveMode(mode);
+            var status = await Task.Run(() => install ? ElevatedClean.InstallTask() : ElevatedClean.RemoveTask());
+            if (_closing) return;
+            if (status.Success)
+            {
+                _taskInstalled = install;
+                SaveMode(mode);
+            }
+            TaskStatus.Text = status.Success
+                ? $"{(install ? "已启用" : "已移除")} · {TaskDescription}"
+                : status.Message;
         }
-        SetTaskControls();
-        TaskStatus.Text = status.Message;
+        catch (Exception e)
+        {
+            System.Diagnostics.Trace.TraceError(e.ToString());
+            if (!_closing) TaskStatus.Text = "无法更新计划任务";
+        }
+        finally
+        {
+            _changingTask = false;
+            if (!_closing) SetTaskControls();
+        }
     }
+
+    private string TaskDescription => _taskInstalled
+        ? "清理时将直接以管理员身份运行"
+        : "标准与彻底共用一次管理员授权";
 
     private void SetTaskControls()
     {
         CleanModeSelector.IsEnabled = TaskButton.IsEnabled = !_changingTask;
         CloseButton.IsEnabled = QuitButton.IsEnabled = !_changingTask;
-        TaskButton.Content = _taskInstalled ? "移除彻底清理" : "启用彻底清理";
+        TaskButton.Content = _taskInstalled ? "已启用 · 移除" : "启用彻底清理";
+        TaskButton.SetResourceReference(ForegroundProperty, _taskInstalled || _changingTask ? "Muted" : "Ink");
         TaskButton.ToolTip = _taskInstalled ? "删除 FLICK 的计划任务" : "授权标准档和彻底档使用同一个计划任务";
     }
 
