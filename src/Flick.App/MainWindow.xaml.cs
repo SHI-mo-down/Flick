@@ -120,6 +120,7 @@ public partial class MainWindow : Window
 
     private void Reposition()
     {
+        ApplyDockCorners(docked: true);
         if (!IsLoaded || _closed || NativeMethods.FindMonitor(_settings.DockScreenKey) is not { } monitor) return;
         StopSnap();
         NativeMethods.MoveWindow(_hwnd, DockPoint(monitor));
@@ -129,13 +130,28 @@ public partial class MainWindow : Window
     {
         var work = monitor.Work;
         var scale = monitor.Scale;
-        var gap = Math.Clamp((work.Width - Card.ActualWidth * scale) / 2, 0, SideGap * scale);
+        // 不再留缝：贴边时卡片直接咬住工作区边缘，看起来是"从屏幕边长出来的"
+        var gap = 0.0;
         var x = _settings.DockSide == "left"
             ? work.Left + gap - ShadowPad * scale
             : work.Right - gap - (Width - ShadowPad) * scale;
         var (first, last) = DockRange(monitor, scale);
         var centerY = first + (last - first) * _settings.DockVertical;
         return new Point(x, centerY - ActualHeight * scale / 2);
+    }
+
+    /// <summary>
+    /// 贴边时把靠屏幕那一侧的上下圆角抹平，卡片看起来粘在屏幕边上；
+    /// 拖动过程中恢复四角圆角。
+    /// </summary>
+    private void ApplyDockCorners(bool docked)
+    {
+        const double r = 11;
+        Card.CornerRadius = !docked
+            ? new CornerRadius(r)
+            : _settings.DockSide == "left"
+                ? new CornerRadius(0, r, r, 0)
+                : new CornerRadius(r, 0, 0, r);
     }
 
     private (double First, double Last) DockRange(NativeMethods.MonitorArea monitor, double scale)
@@ -226,6 +242,7 @@ public partial class MainWindow : Window
         _captured = Card.CaptureMouse() || Mouse.Capture(Card, CaptureMode.Element);
 
         StopSnap();
+        ApplyDockCorners(docked: false);
         _pressScale = WindowScale();
         _grabDip = (_pointerDown - new Point(bounds.Left, bounds.Top)) / _pressScale;
         _press = button ? Press.Button : Press.Rail;
@@ -347,6 +364,7 @@ public partial class MainWindow : Window
         }
         else if (press == Press.Button) SetButtonPressed(false);
         Reposition();
+        ApplyDockCorners(docked: true);
     }
 
     private void ClearPress()
@@ -474,10 +492,10 @@ public partial class MainWindow : Window
         {
             var cell = new Border
             {
-                Height = 7,
-                CornerRadius = new CornerRadius(2),
+                Height = 10,
+                CornerRadius = new CornerRadius(3),
                 Background = SunkenBrush,
-                Margin = new Thickness(0, 0, 0, i == CellCount - 1 ? 0 : 3)
+                Margin = new Thickness(0, 0, 0, i == CellCount - 1 ? 0 : 4)
             };
             cells[i] = cell;
             panel.Children.Add(cell);
