@@ -26,9 +26,9 @@ public partial class MainWindow : Window
     private const double VerticalGap = 12;
     private const double DragThreshold = 6;
 
-    private static readonly Brush SunkenBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xF0, 0xEE, 0xE6)));
-    private static readonly Brush SoftBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xF3, 0xE2, 0xD9)));
-    private static readonly Brush SoftHoverBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xEB, 0xD3, 0xC7)));
+    private static readonly Brush SunkenBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xDD, 0xD5, 0xC6)));
+    private static readonly Brush SoftBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xFC, 0xF9, 0xF2)));
+    private static readonly Brush SoftHoverBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xF6, 0xE7, 0xDC)));
     private static readonly Brush InkBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x1F, 0x1E, 0x1D)));
     private static readonly Brush PlaceholderBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x8A, 0x87, 0x80)));
 
@@ -495,7 +495,7 @@ public partial class MainWindow : Window
                 Height = 10,
                 CornerRadius = new CornerRadius(3),
                 Background = SunkenBrush,
-                Margin = new Thickness(0, 0, 0, i == CellCount - 1 ? 0 : 4)
+                Margin = new Thickness(0, 0, 0, i == CellCount - 1 ? 0 : 5)
             };
             cells[i] = cell;
             panel.Children.Add(cell);
