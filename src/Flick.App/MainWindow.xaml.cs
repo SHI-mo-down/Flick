@@ -5,7 +5,6 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using Flick.Native;
 using Flick.Services;
@@ -28,14 +27,12 @@ public partial class MainWindow : Window
     private const double VerticalGap = 12;
     private const double DragThreshold = 6;
 
-    private static readonly Brush SunkenBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x34, 0x2D, 0x27)));
+    private static readonly Brush SunkenBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0xF9, 0xEF)));
+    private static readonly Brush LitBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xD9, 0x77, 0x57)));
     private static readonly Brush SoftBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xEE, 0xE4, 0xD8)));
     private static readonly Brush SoftHoverBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xE6, 0xD6, 0xC8)));
     private static readonly Brush InkBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x1F, 0x1E, 0x1D)));
     private static readonly Brush PlaceholderBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x68, 0x59, 0x4A)));
-
-    /// <summary>越往上越红：底下珊瑚，顶上深红。低占用时只看得到珊瑚那一段。</summary>
-    private static readonly Brush[] Fills = BuildFills();
 
     private readonly SystemMonitor _monitor = new();
     private readonly Border[] _cpuCells = new Border[CellCount];
@@ -49,6 +46,7 @@ public partial class MainWindow : Window
     private bool _busy;
     private bool _hiddenForFullscreen;
     private bool _captured;
+    private bool _armed;
     private bool _geometryQueued;
     private bool _snapping;
     private bool _closed;
@@ -58,7 +56,6 @@ public partial class MainWindow : Window
     private Vector _grabDip;
     private double _pressScale;
     private Press _press;
-    private HotZoneWindow? _hotZone;
     private SettingsWindow? _settingsWindow;
     private IntPtr _beforeMenu;
 
@@ -113,7 +110,6 @@ public partial class MainWindow : Window
         StopSnap();
         CompositionTarget.Rendering -= TrackPress;
         _press = Press.None;
-        _hotZone?.Close();
         if (_hwnd != IntPtr.Zero) NativeMethods.RemoveClipboardFormatListener(_hwnd);
         _source?.RemoveHook(WndProc);
         _timer.Stop();
@@ -275,42 +271,35 @@ public partial class MainWindow : Window
         if (!_captured && !NativeMethods.IsLeftButtonDown()) FinishPress(pointer);
     }
 
-    private void UpdatePress(Point pointer)
+    private NativeMethods.MonitorArea? UpdatePress(Point pointer)
     {
         var moved = (pointer - _pointerDown).LengthSquared >= Math.Pow(DragThreshold * _pressScale, 2);
         if (_press == Press.Button)
         {
             if (moved) CancelPress();
-            return;
+            return null;
         }
-        if (_press == Press.Rail && !moved) return;
-        if (NativeMethods.MonitorAt(pointer) is not { } monitor)
-        {
-            CancelPress();
-            return;
-        }
+        if (_press == Press.None || (_press == Press.Rail && !moved)) return null;
 
-        if (_press == Press.Rail)
-        {
-            _press = Press.Dragging;
-            LiftRail(true, 120);
-            _hotZone ??= new HotZoneWindow();
-            _hotZone.Present(monitor, _hwnd);
-        }
-
+        _press = Press.Dragging;
         if (NativeMethods.GetWindowRect(_hwnd, out var bounds))
         {
             var next = pointer - _grabDip * WindowScale();
             if (bounds.Left != Math.Round(next.X) || bounds.Top != Math.Round(next.Y))
                 NativeMethods.MoveWindow(_hwnd, next);
         }
-        _hotZone!.MoveTo(monitor);
-        _hotZone.SetHighlighted(ZoneContains(monitor, RailCenter()));
+
+        var center = RailCenter();
+        var target = NativeMethods.MonitorAt(center) is { } monitor && ZoneContains(monitor, center)
+            ? monitor
+            : (NativeMethods.MonitorArea?)null;
+        SetArmed(target.HasValue);
+        return target;
     }
 
     private void FinishPress(Point pointer)
     {
-        UpdatePress(pointer);
+        var target = UpdatePress(pointer);
         if (_press == Press.Dragging) UpdateFullscreenVisibility();
         if (_press == Press.None) return;
 
@@ -318,17 +307,20 @@ public partial class MainWindow : Window
         ClearPress();
         if (press == Press.Dragging)
         {
-            _hotZone?.Dismiss();
-            var center = RailCenter();
-            if (NativeMethods.MonitorAt(pointer) is { } zone && ZoneContains(zone, center))
+            if (target is { } zone)
             {
                 var previous = NativeMethods.GetForegroundWindow();
-                LiftRail(false, 0);
                 Reposition();
                 OpenSettings(zone, previous);
             }
-            else if (NativeMethods.MonitorAt(center) is { } dock)
+            else
             {
+                var center = RailCenter();
+                if (NativeMethods.MonitorAt(center) is not { } dock)
+                {
+                    Reposition();
+                    return;
+                }
                 var distance = center.X - (dock.Work.Left + dock.Work.Width / 2.0);
                 if (distance != 0) _settings.DockSide = distance < 0 ? "left" : "right";
                 _settings.DockScreenKey = dock.ScreenKey;
@@ -336,11 +328,6 @@ public partial class MainWindow : Window
                 _settings.DockVertical = first == last ? 0.5 : Math.Clamp((center.Y - first) / (last - first), 0, 1);
                 _settings.Save();
                 SnapTo(DockPoint(dock));
-            }
-            else
-            {
-                LiftRail(false, 0);
-                Reposition();
             }
             return;
         }
@@ -359,14 +346,8 @@ public partial class MainWindow : Window
         if (_press == Press.None) return;
         var press = _press;
         ClearPress();
-        if (press == Press.Dragging)
-        {
-            _hotZone?.Dismiss();
-            LiftRail(false, 0);
-        }
-        else if (press == Press.Button) SetButtonPressed(false);
+        if (press == Press.Button) SetButtonPressed(false);
         Reposition();
-        ApplyDockCorners(docked: true);
     }
 
     private void ClearPress()
@@ -374,6 +355,7 @@ public partial class MainWindow : Window
         _press = Press.None;
         _captured = false;
         CompositionTarget.Rendering -= TrackPress;
+        SetArmed(false);
         Card.ClearValue(CursorProperty);
         if (Card.IsMouseCaptured) Card.ReleaseMouseCapture();
     }
@@ -392,22 +374,27 @@ public partial class MainWindow : Window
 
     private static bool ZoneContains(NativeMethods.MonitorArea monitor, Point center)
     {
-        var rectangle = monitor.Centered(HotZoneWindow.ZoneWidth, HotZoneWindow.ZoneHeight);
-        return center.X >= rectangle.Left && center.X <= rectangle.Right
-            && center.Y >= rectangle.Top && center.Y <= rectangle.Bottom;
+        var work = monitor.Work;
+        var offsetX = center.X - (work.Left + work.Width / 2.0);
+        var offsetY = center.Y - (work.Top + work.Height / 2.0);
+        return Math.Abs(offsetX) <= work.Width * 0.56 / 2
+            && Math.Abs(offsetY) <= work.Height * 0.64 / 2;
     }
 
-    private void LiftRail(bool lifted, int duration)
+    private void SetArmed(bool armed)
     {
-        var scale = lifted ? 1.03 : 1;
-        Motion.To(RailScale, ScaleTransform.ScaleXProperty, scale, duration);
-        Motion.To(RailScale, ScaleTransform.ScaleYProperty, scale, duration);
-        Motion.To(RailShadow, DropShadowEffect.OpacityProperty, lifted ? 0.29 : 0.18, duration);
+        if (_armed == armed) return;
+        _armed = armed;
+        var duration = armed ? 150 : 140;
+        var opacity = armed ? 1 : 0;
+        Motion.To(ArmedOutline, OpacityProperty, opacity, duration);
+        Motion.To(ArmedButtonTint, OpacityProperty, opacity, duration);
+        Motion.To(ArmedHint, OpacityProperty, opacity, duration);
+        Motion.To(FlickText, OpacityProperty, 1 - opacity, duration);
     }
 
     private void SnapTo(Point target)
     {
-        LiftRail(false, 180);
         if (Motion.Duration(180) == 0 || !NativeMethods.GetWindowRect(_hwnd, out var bounds))
         {
             NativeMethods.MoveWindow(_hwnd, target);
@@ -516,25 +503,9 @@ public partial class MainWindow : Window
         for (var i = 0; i < cells.Length; i++)
         {
             var isLit = i >= cells.Length - lit;
-            var brush = isLit ? Fills[i] : SunkenBrush;
+            var brush = isLit ? LitBrush : SunkenBrush;
             if (!ReferenceEquals(cells[i].Background, brush)) cells[i].Background = brush;
         }
-    }
-
-    private static Brush[] BuildFills()
-    {
-        var accent = Color.FromRgb(0xD9, 0x77, 0x57);
-        var danger = Color.FromRgb(0xB2, 0x3A, 0x2E);
-        var fills = new Brush[CellCount];
-        for (var i = 0; i < CellCount; i++)
-        {
-            var t = (double)(CellCount - 1 - i) / (CellCount - 1);   // 0 = 底，1 = 顶
-            fills[i] = Freeze(new SolidColorBrush(Color.FromRgb(
-                (byte)(accent.R + (danger.R - accent.R) * t),
-                (byte)(accent.G + (danger.G - accent.G) * t),
-                (byte)(accent.B + (danger.B - accent.B) * t))));
-        }
-        return fills;
     }
 
     private static Brush Freeze(SolidColorBrush b)

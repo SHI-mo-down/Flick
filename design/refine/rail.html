@@ -3,85 +3,81 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FLICK 竖轨精修</title>
+  <title>FLICK 竖轨触发设置</title>
   <style>
     :root {
       --card: #FAF9F5;
-      --panel: #E0D6C7;
-      --off: #342D27;
-      --label: #4F4337;
-      --clip: #FFFCF7;
-      --clip-edge: #D9CCBB;
-      --clip-ink: #1F1E1D;
+      --panel: #CFC0AE;
+      --off: #FFF9EF;
+      --coral: #D97757;
+      --ink: #4F4337;
       --button: #EEE4D8;
-      --lit-1: #D97757;
-      --lit-2: #D16A4E;
-      --lit-3: #C95E46;
-      --lit-4: #C1523E;
-      --lit-5: #B94636;
-      --lit-6: #B23A2E;
+      --line: #D9CCBB;
+      --desktop: #E5DED2;
+      --surface: #F5F0E8;
+      --ui-font: "Segoe UI", "Microsoft YaHei", sans-serif;
     }
 
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      color: var(--off);
-      background: var(--card);
-      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
-    }
-
+    body { margin: 0; color: var(--ink); background: var(--card); font-family: var(--ui-font); }
     .canvas {
       width: 900px;
       height: 700px;
-      padding: 18px 40px 16px;
+      padding: 20px 32px 18px;
       display: grid;
-      grid-template-rows: 47px 388px 1fr;
-      gap: 12px;
+      grid-template-rows: 44px 450px min-content;
+      gap: 14px;
     }
-    header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
+    header { display: flex; align-items: baseline; justify-content: space-between; }
     h1 { margin: 0; font-size: 26px; font-weight: 650; }
-    header p { margin: 0; color: var(--label); font-size: 13px; }
-    .previews { display: grid; grid-template-columns: 1fr 1.35fr; gap: 16px; }
+    header p { margin: 0; font-size: 13px; }
+
+    .previews { display: grid; grid-template-columns: 166px 166px 1fr; gap: 12px; }
     figure {
       margin: 0;
-      min-width: 0;
       display: grid;
-      grid-template-rows: 32px 1fr;
-      background: #EDE7DD;
-      border: 1px solid #D9CCBB;
-      border-radius: 6px;
+      grid-template-rows: 32px minmax(0, 1fr);
       overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--desktop);
     }
     figcaption {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 12px;
-      color: var(--label);
-      background: #F5F0E8;
-      border-bottom: 1px solid #D9CCBB;
+      padding: 0 10px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
       font-size: 12px;
     }
     figcaption strong { font-size: 13px; }
-    .screen {
-      min-height: 0;
-      padding-block: 8px;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      background: #D6CEC1;
+    .screen { display: flex; align-items: center; justify-content: flex-end; }
+    .screen.armed { justify-content: center; }
+    .detail { grid-template-rows: 32px 22px minmax(0, 1fr); }
+    .detail-labels, .detail-pair { display: grid; grid-template-columns: 1fr 1fr; }
+    .detail-labels {
+      align-items: center;
+      text-align: center;
+      font-size: 11px;
+      border-bottom: 1px solid var(--line);
     }
-    .detail { overflow-y: auto; }
-    .detail:focus-visible { outline: 2px solid var(--label); outline-offset: -2px; }
-    .detail .rail { zoom: 3; }
+    .detail-scroll {
+      overflow: auto;
+      scrollbar-color: #A39482 var(--desktop);
+      scrollbar-width: thin;
+      scrollbar-gutter: stable both-edges;
+    }
+    .detail-scroll:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+    .detail-pair { padding: 14px 0 9px; }
+    .detail-pair .sample { display: grid; justify-items: center; }
+    .detail-pair .sample + .sample { border-left: 1px solid var(--line); }
+    .detail-pair .rail { zoom: 3; }
 
     .rail {
-      flex: none;
+      position: relative;
       display: grid;
+      grid-template-rows: 20px 90px 90px 28px;
       gap: 5px;
       width: 52px;
       height: 251px;
@@ -90,136 +86,103 @@
       background: var(--card);
       box-shadow: 0 2px 10px #3C32282E;
       text-align: center;
-      font: 600 9px/12px "Segoe UI", "Microsoft YaHei", sans-serif;
+      font: 600 9px/12px var(--ui-font);
+    }
+    .armed .rail {
+      border-radius: 9px;
+      box-shadow: 0 0 12px #D97757A6, 0 2px 10px #3C32282E;
+    }
+    .armed .rail::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 1px solid var(--coral);
+      border-radius: inherit;
+      pointer-events: none;
     }
     .clip, .button { display: grid; place-items: center; border-radius: 7px; }
-    .clip {
-      height: 20px;
-      background: var(--clip);
-      border: 1px solid var(--clip-edge);
-      color: var(--clip-ink);
-    }
-    .panel {
-      height: 90px;
-      padding: 3px;
-      border-radius: 6px;
-      background: var(--panel);
-      color: var(--label);
-    }
+    .clip { background: #FFFCF7; border: 1px solid var(--line); color: #1F1E1D; }
+    .panel { padding: 3px; border-radius: 6px; background: var(--panel); }
     .meter { display: grid; gap: 3px; }
     .cell { height: 9px; border-radius: 2px; background: var(--off); }
-    .cell:nth-child(1) { --fill: var(--lit-6); }
-    .cell:nth-child(2) { --fill: var(--lit-5); }
-    .cell:nth-child(3) { --fill: var(--lit-4); }
-    .cell:nth-child(4) { --fill: var(--lit-3); }
-    .cell:nth-child(5) { --fill: var(--lit-2); }
-    .cell:nth-child(6) { --fill: var(--lit-1); }
-    .cpu .cell:nth-child(n+5), .memory .cell:nth-child(n+2) { background: var(--fill); }
+    .cpu .cell:nth-child(n+5), .memory .cell:nth-child(n+2) { background: var(--coral); }
     .label { margin-top: 3px; }
-    .button {
-      height: 28px;
-      background: var(--button);
-      color: var(--label);
-      box-shadow: 0 1px 4px #8A6A5229;
-    }
+    .button { background: var(--button); box-shadow: 0 1px 4px #8A6A5229; }
+    .armed .button { background: linear-gradient(#D9775738, #D9775738), var(--button); }
+    .release-hint { display: none; line-height: 11px; }
+    .armed .flick-label { display: none; }
+    .armed .release-hint { display: block; }
 
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12px;
-      line-height: 19px;
-      font-variant-numeric: tabular-nums;
-    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; line-height: 19px; }
     caption { text-align: left; font-size: 14px; font-weight: 650; margin-bottom: 3px; }
-    th, td { text-align: left; border-bottom: 1px solid #D9CCBB; padding: 2px 8px; }
+    th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 2px 8px; }
     th { font-weight: 600; }
-    thead th { background: #EDE7DD; }
-    td:first-of-type { width: 61%; }
-    .colors { display: flex; flex-wrap: wrap; column-gap: 10px; }
-    .chip { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+    thead th { background: var(--surface); }
+    td { font-variant-numeric: tabular-nums; }
+    .chip { display: inline-flex; align-items: center; gap: 5px; margin-right: 12px; white-space: nowrap; }
     .chip::before {
       content: "";
       width: 10px;
       height: 10px;
       border-radius: 2px;
       background: var(--swatch);
-      box-shadow: inset 0 0 0 1px #342D2733;
+      box-shadow: inset 0 0 0 1px #4F433733;
     }
   </style>
 </head>
 <body>
   <main class="canvas" data-refine="1">
     <header>
-      <h1>FLICK 竖轨精修</h1>
-      <p>每项 6 格　·　单格 38 × 9 DIP　·　宽高比 4.22∶1</p>
+      <h1>FLICK 竖轨触发设置</h1>
+      <p>卡片 52 × 251 DIP，每项 6 格，单格 38 × 9 DIP</p>
     </header>
 
-    <section class="previews" aria-label="尺寸对照">
+    <section class="previews" aria-label="常态和上膛态的尺寸对照">
       <figure>
-        <figcaption><strong>1:1 真尺寸</strong><span>52 × 251 px</span></figcaption>
-        <div class="screen"></div>
+        <figcaption><strong>常态</strong><span>1:1</span></figcaption>
+        <div class="screen sample"></div>
       </figure>
       <figure>
-        <figcaption><strong>3× 细节</strong><span id="detail-hint">156 × 753 px · 可上下滚动</span></figcaption>
-        <div class="screen detail" tabindex="0" role="region" aria-labelledby="detail-hint"></div>
+        <figcaption><strong>上膛</strong><span>1:1</span></figcaption>
+        <div class="screen sample armed"></div>
+      </figure>
+      <figure class="detail">
+        <figcaption><strong>3× 细节</strong><span>向上滚动查看完整竖轨</span></figcaption>
+        <div class="detail-labels" aria-hidden="true"><span>常态</span><span>上膛</span></div>
+        <div class="detail-scroll" tabindex="0" role="region" aria-label="3 倍细节，左为常态，右为上膛">
+          <div class="detail-pair">
+            <div class="sample"></div>
+            <div class="sample armed"></div>
+          </div>
+        </div>
       </figure>
     </section>
 
     <table>
       <caption>相邻色层的 WCAG 对比度</caption>
-      <thead><tr><th scope="col">相邻色层</th><th scope="col">HEX</th><th scope="col">实测对比度</th></tr></thead>
+      <thead>
+        <tr><th scope="col">相邻色层</th><th scope="col">HEX</th><th scope="col">实测</th><th scope="col">下限</th></tr>
+      </thead>
       <tbody>
         <tr>
           <th scope="row">卡片底 / 分组面板</th>
-          <td><div class="colors"><span class="chip" style="--swatch:var(--card)">#FAF9F5</span><span class="chip" style="--swatch:var(--panel)">#E0D6C7</span></div></td>
-          <td>1.36∶1</td>
+          <td><span class="chip" style="--swatch:var(--card)">#FAF9F5</span><span class="chip" style="--swatch:var(--panel)">#CFC0AE</span></td>
+          <td>1.69∶1</td><td>1.35∶1</td>
         </tr>
         <tr>
           <th scope="row">分组面板 / 未点亮格</th>
-          <td><div class="colors"><span class="chip" style="--swatch:var(--panel)">#E0D6C7</span><span class="chip" style="--swatch:var(--off)">#342D27</span></div></td>
-          <td>9.42∶1</td>
+          <td><span class="chip" style="--swatch:var(--panel)">#CFC0AE</span><span class="chip" style="--swatch:var(--off)">#FFF9EF</span></td>
+          <td>1.70∶1</td><td>1.45∶1</td>
         </tr>
         <tr>
           <th scope="row">未点亮格 / 已点亮格</th>
-          <td>
-            <div class="colors">
-              <span class="chip" style="--swatch:var(--lit-1)">#D97757 4.34</span>
-              <span class="chip" style="--swatch:var(--lit-2)">#D16A4E 3.79</span>
-              <span class="chip" style="--swatch:var(--lit-3)">#C95E46 3.34</span>
-              <span class="chip" style="--swatch:var(--lit-4)">#C1523E 2.93</span>
-              <span class="chip" style="--swatch:var(--lit-5)">#B94636 2.57</span>
-              <span class="chip" style="--swatch:var(--lit-6)">#B23A2E 2.28</span>
-            </div>
-          </td>
-          <td>最低 2.28∶1</td>
+          <td><span class="chip" style="--swatch:var(--off)">#FFF9EF</span><span class="chip" style="--swatch:var(--coral)">#D97757</span></td>
+          <td>2.98∶1</td><td>2.20∶1</td>
         </tr>
         <tr>
           <th scope="row">标签文字 / 分组面板</th>
-          <td><div class="colors"><span class="chip" style="--swatch:var(--label)">#4F4337</span><span class="chip" style="--swatch:var(--panel)">#E0D6C7</span></div></td>
-          <td>6.67∶1</td>
-        </tr>
-        <tr>
-          <th scope="row">字数胶囊</th>
-          <td>
-            <div class="colors">
-              <span class="chip" style="--swatch:var(--clip)">#FFFCF7 底</span>
-              <span class="chip" style="--swatch:var(--clip-edge)">#D9CCBB 边</span>
-              <span class="chip" style="--swatch:var(--clip-ink)">#1F1E1D 字</span>
-              <span class="chip" style="--swatch:#68594A">#68594A 占位</span>
-            </div>
-          </td>
-          <td>1.54 / 16.26 / 6.58</td>
-        </tr>
-        <tr>
-          <th scope="row">FLICK 按钮</th>
-          <td>
-            <div class="colors">
-              <span class="chip" style="--swatch:var(--button)">#EEE4D8 默认</span>
-              <span class="chip" style="--swatch:#E6D6C8">#E6D6C8 交互</span>
-              <span class="chip" style="--swatch:var(--label)">#4F4337 字</span>
-            </div>
-          </td>
-          <td>7.63 / 6.76</td>
+          <td><span class="chip" style="--swatch:var(--ink)">#4F4337</span><span class="chip" style="--swatch:var(--panel)">#CFC0AE</span></td>
+          <td>5.39∶1</td><td>4.50∶1</td>
         </tr>
       </tbody>
     </table>
@@ -242,14 +205,19 @@
         </div>
         <div class="label">内存</div>
       </div>
-      <div class="button">FLICK</div>
+      <div class="button">
+        <span class="flick-label">FLICK</span>
+        <span class="release-hint">松开<br>打开设置</span>
+      </div>
     </div>
   </template>
   <script>
     const sample = document.querySelector("#sample");
-    for (const screen of document.querySelectorAll(".screen")) {
-      screen.append(sample.content.cloneNode(true));
+    for (const container of document.querySelectorAll(".sample")) {
+      container.append(sample.content.cloneNode(true));
     }
+    const detail = document.querySelector(".detail-scroll");
+    detail.scrollTop = detail.scrollHeight;
   </script>
 </body>
 </html>

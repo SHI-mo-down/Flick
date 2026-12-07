@@ -22,13 +22,9 @@
                 CornerRadius="9"
                 Padding="4"
                 UseLayoutRounding="False"
-                SnapsToDevicePixels="False"
-                RenderTransformOrigin="0.5,0.5">
-            <Border.RenderTransform>
-                <ScaleTransform x:Name="RailScale" />
-            </Border.RenderTransform>
+                SnapsToDevicePixels="False">
             <Border.Effect>
-                <DropShadowEffect x:Name="RailShadow" Color="#3C3228" BlurRadius="14" ShadowDepth="2"
+                <DropShadowEffect Color="#3C3228" BlurRadius="14" ShadowDepth="2"
                                   Direction="270" Opacity="0.18" />
             </Border.Effect>
 
@@ -50,7 +46,7 @@
                 </Border>
 
                 <!-- CPU 分组 -->
-                <Border Background="#E0D6C7" CornerRadius="6" Padding="3" Margin="0,0,0,5">
+                <Border Background="#CFC0AE" CornerRadius="6" Padding="3" Margin="0,0,0,5">
                     <StackPanel>
                         <StackPanel x:Name="CpuMeter" />
                         <TextBlock Text="CPU"
@@ -64,7 +60,7 @@
                 </Border>
 
                 <!-- 内存分组 -->
-                <Border Background="#E0D6C7" CornerRadius="6" Padding="3" Margin="0,0,0,5">
+                <Border Background="#CFC0AE" CornerRadius="6" Padding="3" Margin="0,0,0,5">
                     <StackPanel>
                         <StackPanel x:Name="MemMeter" />
                         <TextBlock Text="内存"
@@ -91,15 +87,39 @@
                         <DropShadowEffect Color="#8A6A52" BlurRadius="6" ShadowDepth="1"
                                           Direction="270" Opacity="0.16" />
                     </Border.Effect>
-                    <TextBlock x:Name="FlickText"
-                               Text="FLICK"
-                               FontSize="9"
-                               FontWeight="SemiBold"
-                               Foreground="#4F4337"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center" />
+                    <Grid>
+                        <Border x:Name="ArmedButtonTint" Background="#38D97757" CornerRadius="7" Opacity="0" />
+                        <TextBlock x:Name="FlickText"
+                                   Text="FLICK"
+                                   FontSize="9"
+                                   FontWeight="SemiBold"
+                                   Foreground="#4F4337"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                        <TextBlock x:Name="ArmedHint"
+                                   Text="松开&#10;打开设置"
+                                   FontSize="9"
+                                   FontWeight="SemiBold"
+                                   Foreground="#4F4337"
+                                   LineHeight="11"
+                                   LineStackingStrategy="BlockLineHeight"
+                                   TextAlignment="Center"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Opacity="0" />
+                    </Grid>
                 </Border>
             </StackPanel>
+        </Border>
+        <Border x:Name="ArmedOutline"
+                CornerRadius="{Binding CornerRadius, ElementName=Card}"
+                BorderThickness="1"
+                BorderBrush="#D97757"
+                IsHitTestVisible="False"
+                Opacity="0">
+            <Border.Effect>
+                <DropShadowEffect Color="#D97757" BlurRadius="12" ShadowDepth="0" Opacity="0.65" />
+            </Border.Effect>
         </Border>
     </Grid>
 </Window>

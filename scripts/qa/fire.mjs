@@ -219,6 +219,33 @@ const TASKS = {
     build: 'src/Flick.App',
     artifact: 'src/Flick.App/bin/Release/net10.0-windows/Flick.exe',
   },
+
+  // ---------------------------------------------------------------- v1.4：浅槽 + 上膛触发
+  'ui-v3': {
+    kind: 'code',
+    project: 'src/Flick.App',
+    files: [
+      'design/refine/rail.html',
+      'src/Flick.App/MainWindow.xaml',
+      'src/Flick.App/MainWindow.xaml.cs',
+      'docs/14-上膛交互说明.md',
+    ],
+    contains: [
+      ['src/Flick.App/MainWindow.xaml.cs', 'ApplyDockCorners', '贴边直角逻辑被删了'],
+      ['src/Flick.App/MainWindow.xaml.cs', 'CellCount = 6', '格子数不是 6'],
+    ],
+    notContains: [
+      ['src/Flick.App/MainWindow.xaml.cs', '_hotZone.Present(', '热区浮层还在显示，按要求应该去掉'],
+    ],
+    lightColor: 'src/Flick.App/MainWindow.xaml.cs',
+    maxWidth: 54,
+    render: {
+      html: 'design/refine/rail.html', shot: 'assets/shots/refine-v3.png',
+      w: 900, h: 700, dsf: 2, label: '上膛态参考稿',
+    },
+    build: 'src/Flick.App',
+    artifact: 'src/Flick.App/bin/Release/net10.0-windows/Flick.exe',
+  },
 };
 
 // ------------------------------------------------------------------ 基础工具
@@ -398,6 +425,31 @@ if (task.kind === 'code') {
     const src = fs.readFileSync(P(file), 'utf8');
     if (!src.includes(needle)) bad(`${msg || `缺少 ${needle}`}：${file} 里找不到 «${needle}»`);
     else ok(`${path.basename(file)} 含 «${needle}»`);
+  }
+
+  for (const [file, needle, msg] of task.notContains || []) {
+    if (!fs.existsSync(P(file))) continue;
+    const src = fs.readFileSync(P(file), 'utf8');
+    if (src.includes(needle)) bad(`${msg}：${file} 里仍有 «${needle}»`);
+    else ok(`${path.basename(file)} 已不含 «${needle}»`);
+  }
+
+  // 空槽必须是浅色：按 WCAG 相对亮度判断
+  if (task.lightColor) {
+    const src = fs.readFileSync(P(task.lightColor), 'utf8');
+    let rgb = null;
+    const m1 = src.match(/SunkenBrush[^\n]*FromRgb\(0x([0-9A-Fa-f]{2}),\s*0x([0-9A-Fa-f]{2}),\s*0x([0-9A-Fa-f]{2})\)/);
+    const m2 = src.match(/SunkenBrush[^\n]*#([0-9A-Fa-f]{6})/);
+    if (m1) rgb = [m1[1], m1[2], m1[3]].map((h) => parseInt(h, 16));
+    else if (m2) rgb = [0, 2, 4].map((i) => parseInt(m2[1].slice(i, i + 2), 16));
+    if (!rgb) bad('找不到 SunkenBrush 的颜色');
+    else {
+      const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+      const L = 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]);
+      const hex = '#' + rgb.map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+      if (L < 0.45) bad(`空槽 ${hex} 太深（相对亮度 ${L.toFixed(2)} < 0.45），用户要求浅色`);
+      else ok(`空槽 ${hex} 是浅色（相对亮度 ${L.toFixed(2)}）`);
+    }
   }
 
   // 尺寸闸门：卡片宽度必须收回到 56 DIP 以内
