@@ -1,9 +1,19 @@
+<p align="center">
+  <img src="assets/branding/flick-256.png" width="96" height="96" alt="FLICK">
+</p>
+
 # FLICK · 电脑性能小挂件
 
 一个 Windows 桌面小工具：一根贴屏幕右缘的竖轨，看得见 CPU / 内存，剪贴板复制了什么会告诉你。
 按一下 FLICK 就清理，不吹"加速 300%"，也不假装清理是免费的。
 
 **名字**：FLICK / 拂 —— flick 是"用指尖轻轻一弹"。按钮上就是它。
+
+**图标**：陶土色圆角方块 + 负空间「F」+ 右下折角。母版 SVG 在
+[`assets/branding/flick.svg`](assets/branding/flick.svg)，Windows 用
+[`flick.ico`](assets/branding/flick.ico)，托盘按任务栏明暗自动切
+[`flick-tray-light.ico`](assets/branding/flick-tray-light.ico) /
+[`flick-tray-dark.ico`](assets/branding/flick-tray-dark.ico)。
 
 **当前状态：v1 已经能跑。** 常驻竖轨 + 实时 CPU/内存 + 剪贴板字数 + 一键清理，真机验证过。
 入口：`src/Flick.App`（.NET 10 / WPF，约 700 行，无第三方依赖）。

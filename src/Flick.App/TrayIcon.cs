@@ -28,6 +28,7 @@ internal sealed class TrayIcon : IDisposable
     private readonly Action _openMenu;
     private NotifyIconData _data;
     private bool _added;
+    private Icon? _iconOwner;
     private bool _version4;
     private int _memoryPercent;
     private string _cleanModeLabel;
@@ -44,7 +45,7 @@ internal sealed class TrayIcon : IDisposable
             Window = window,
             Id = 1,
             Message = CallbackMessage,
-            Icon = DrawIcon(),
+            Icon = LoadTrayIcon(),
             Tip = Tooltip(memoryPercent, cleanModeLabel),
             Info = "",
             InfoTitle = "",
@@ -89,7 +90,8 @@ internal sealed class TrayIcon : IDisposable
     {
         if (_data.Icon == IntPtr.Zero) return;
         Shell_NotifyIcon(NimDelete, ref _data);
-        DestroyIcon(_data.Icon);
+        _iconOwner?.Dispose();
+        _iconOwner = null;
         _data.Icon = IntPtr.Zero;
         _added = false;
     }
@@ -107,19 +109,36 @@ internal sealed class TrayIcon : IDisposable
 
     private static string Tooltip(int memoryPercent, string cleanModeLabel) => $"FLICK · 内存 {memoryPercent}% · {cleanModeLabel}";
 
-    private static IntPtr DrawIcon()
+    /// <summary>从内嵌资源加载托盘图标；按任务栏明暗选择深/浅两种配色。</summary>
+    private IntPtr LoadTrayIcon()
     {
-        using var bitmap = new Bitmap(16, 16, PixelFormat.Format32bppArgb);
-        using var graphics = Graphics.FromImage(bitmap);
-        using var coral = new SolidBrush(Color.FromArgb(0xD9, 0x77, 0x57));
-        graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        graphics.FillRoundedRectangle(coral, new Rectangle(0, 0, 16, 16), new Size(4, 4));
-        graphics.SmoothingMode = SmoothingMode.None;
-        for (var y = 3; y <= 11; y += 4)
-            for (var x = 5; x <= 9; x += 4)
-                graphics.FillRectangle(Brushes.White, x, y, 2, 2);
-        return bitmap.GetHicon();
+        var name = IsLightTaskbar() ? "Flick.tray-dark.ico" : "Flick.tray-light.ico";
+        using var stream = typeof(TrayIcon).Assembly.GetManifestResourceStream(name);
+        if (stream is null) return IntPtr.Zero;
+
+        _iconOwner = new Icon(stream, SmallIconSize, SmallIconSize);
+        return _iconOwner.Handle;
     }
+
+    private static int SmallIconSize =>
+        Math.Max(16, GetSystemMetrics(SmCxSmIcon));
+
+    /// <summary>浅色任务栏要用深墨图标，深色任务栏要用白色图标。</summary>
+    private static bool IsLightTaskbar()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return key?.GetValue("SystemUsesLightTheme") is int light && light != 0;
+        }
+        catch { return false; }
+    }
+
+    private const int SmCxSmIcon = 49;
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int nIndex);
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct NotifyIconData
