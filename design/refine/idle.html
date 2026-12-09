@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FLICK 竖轨 · 闲置态</title>
+  <title>FLICK 竖轨 · 半隐藏闲置态</title>
   <style>
     :root {
       color-scheme: light;
@@ -13,6 +13,7 @@
       --line: #D4B99D;
       --group: #CDB39B;
       --empty: #FFF1DA;
+      --idle-empty: #E8DFD1;
       --lit: #C86A43;
       --button: #EED9BF;
       font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
@@ -25,34 +26,43 @@
     h1 { margin: 0 0 6px; font-size: 27px; font-weight: 650; }
     p { margin: 0; font-size: 13px; line-height: 1.55; }
     header p, .notes p { color: var(--muted); }
-    .comparisons { display: grid; grid-template-columns: 292px minmax(0, 1fr); gap: 16px; }
+    .comparisons { display: grid; grid-template-columns: 304px minmax(0, 1fr); gap: 16px; }
     .comparison { border: 1px solid var(--line); background: #FFF5E6; border-radius: 8px; overflow: hidden; }
     h2 { margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 14px; }
     .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     figure { margin: 0; min-width: 0; }
     figure + figure { border-left: 1px solid var(--line); }
     figcaption {
-      display: flex;
-      justify-content: space-between;
-      gap: 6px;
+      display: grid;
+      gap: 3px;
       padding: 8px 12px;
       font-size: 12px;
       font-variant-numeric: tabular-nums;
     }
     .stage {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 23px;
+      height: calc(251px * var(--scale) + 36px);
+      background: #DCC9B5;
+    }
+    .screen {
       position: relative;
       display: grid;
       align-items: center;
       justify-items: end;
-      height: calc(251px * var(--scale) + 48px);
       overflow: hidden;
       background: #382820;
     }
-    .stage::before {
+    .screen::before {
       content: "";
       position: absolute;
       inset: 50% 0 auto;
       border-top: 1px dashed #A48268;
+    }
+    .stage::after {
+      content: "";
+      border-left: 1px solid #A48268;
+      background: repeating-linear-gradient(135deg, transparent 0 5px, #8E705333 5px 6px);
     }
     .rail {
       position: relative;
@@ -72,16 +82,21 @@
       zoom: var(--scale);
     }
     .clip, .button { display: grid; place-items: center; border-radius: 7px; }
-    .clip { border: 1px solid var(--line); background: #FFF5E6; color: var(--ink); }
+    .clip { border: 1px solid var(--line); background: #FFF5E6; color: var(--muted); }
     .button { background: var(--button); }
     .group { border-radius: 6px; background: var(--group); padding: 3px; }
     .cells { display: grid; gap: 3px; }
     .cell { height: 9px; border-radius: 2px; background: var(--empty); }
     .cpu .cell:nth-child(n+5), .memory .cell:nth-child(n+2) { background: var(--lit); }
     .label { margin-top: 3px; }
-    .idle .rail { grid-template-rows: 75px 75px; gap: 3px; }
+    .idle .rail {
+      grid-template-rows: 75px 75px;
+      transform: translateX(50%);
+    }
     .idle :is(.clip, .label, .button) { display: none; }
-    .notes { padding: 14px; }
+    .idle .group { background: transparent; border-radius: 0; }
+    .idle .cell { background: var(--idle-empty); }
+    .notes { margin-top: 14px; color: var(--muted); }
 
     @media (max-width: 760px) {
       .comparisons { grid-template-columns: 1fr; }
@@ -95,8 +110,8 @@
 <body>
   <main>
     <header>
-      <h1>FLICK 竖轨闲置态</h1>
-      <p>鼠标离开竖轨 8 秒后收起，移回任意位置即展开。</p>
+      <h1>FLICK 半隐藏闲置态</h1>
+      <p>鼠标离开 8 秒后，表盘滑出屏幕 26 DIP。移入露出的半边即展开。</p>
     </header>
     <div class="comparisons">
       <section aria-labelledby="actual-heading">
@@ -104,33 +119,31 @@
           <h2 id="actual-heading">1:1 实际尺寸</h2>
           <div class="pair">
             <figure>
-              <figcaption><strong>常态</strong><span>251 DIP 高</span></figcaption>
-              <div class="stage"></div>
+              <figcaption><strong>标准态</strong><span>52 × 251 DIP<br>可见宽 52 DIP</span></figcaption>
+              <div class="stage"><div class="screen"></div></div>
             </figure>
             <figure class="idle">
-              <figcaption><strong>闲置</strong><span>161 DIP 高</span></figcaption>
-              <div class="stage"></div>
+              <figcaption><strong>闲置态</strong><span>52 × 163 DIP<br>可见宽 26 DIP</span></figcaption>
+              <div class="stage"><div class="screen"></div></div>
             </figure>
-          </div>
-          <div class="notes">
-            <p>卡片宽 52 DIP，闲置高度为常态的 64.14%。虚线标示两种状态共用的竖直中心。</p>
           </div>
         </div>
       </section>
-      <section class="comparison" style="--scale: 3" aria-labelledby="detail-heading">
-        <h2 id="detail-heading">3× 放大对照</h2>
+      <section class="comparison" style="--scale: 1.5" aria-labelledby="detail-heading">
+        <h2 id="detail-heading">1.5× 放大对照</h2>
         <div class="pair">
           <figure>
-            <figcaption><strong>常态</strong><span>251 DIP 高</span></figcaption>
-            <div class="stage"></div>
+            <figcaption><strong>标准态</strong><span>52 × 251 DIP<br>可见宽 52 DIP</span></figcaption>
+            <div class="stage"><div class="screen"></div></div>
           </figure>
           <figure class="idle">
-            <figcaption><strong>闲置</strong><span>161 DIP 高</span></figcaption>
-            <div class="stage"></div>
+            <figcaption><strong>闲置态</strong><span>52 × 163 DIP<br>可见宽 26 DIP</span></figcaption>
+            <div class="stage"><div class="screen"></div></div>
           </figure>
         </div>
       </section>
     </div>
+    <p class="notes">竖线标出屏幕右边缘，斜纹表示屏幕外。虚线标出共同的垂直中心。每组 6 格，单格 38 × 9 DIP。</p>
   </main>
 
   <template id="rail">
@@ -155,8 +168,8 @@
   </template>
   <script>
     const rail = document.querySelector('#rail');
-    for (const stage of document.querySelectorAll('.stage')) {
-      stage.append(rail.content.cloneNode(true));
+    for (const screen of document.querySelectorAll('.screen')) {
+      screen.append(rail.content.cloneNode(true));
     }
   </script>
 </body>

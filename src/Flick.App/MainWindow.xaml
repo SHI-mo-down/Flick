@@ -17,6 +17,18 @@
 
     <Window.Resources>
         <Color x:Key="RailPaper">#FAF0E0</Color>
+        <Style x:Key="MeterGroup" TargetType="Border">
+            <Setter Property="Background" Value="#CDB39B" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="3" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Visibility, ElementName=ClipboardSection}" Value="Collapsed">
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="BorderThickness" Value="0" />
+                    <Setter Property="CornerRadius" Value="0" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="PopupMenuButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="#302119" />
@@ -46,7 +58,7 @@
     </Window.Resources>
 
     <!-- 上下留出等量绘制空间，让窗口与卡片共用竖直中心。 -->
-    <Grid Margin="10,16" RenderTransformOrigin="0.5,0.5">
+    <Grid x:Name="Rail" Margin="10,16" RenderTransformOrigin="0.5,0.5">
         <Grid.RenderTransform>
             <ScaleTransform x:Name="RailScale" />
         </Grid.RenderTransform>
@@ -84,7 +96,7 @@
                 </Grid>
 
                 <!-- CPU 分组 -->
-                <Border Background="#CDB39B" CornerRadius="6" Padding="3">
+                <Border Style="{StaticResource MeterGroup}">
                     <StackPanel>
                         <StackPanel x:Name="CpuMeter" />
                         <Grid x:Name="CpuLabelSection" Height="15" ClipToBounds="True">
@@ -100,10 +112,10 @@
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="MeterGap" Height="5" />
+                <Border Height="5" />
 
                 <!-- 内存分组 -->
-                <Border Background="#CDB39B" CornerRadius="6" Padding="3">
+                <Border Style="{StaticResource MeterGroup}">
                     <StackPanel>
                         <StackPanel x:Name="MemMeter" />
                         <Grid x:Name="MemLabelSection" Height="15" ClipToBounds="True">

@@ -1,6 +1,7 @@
 // 维护竖轨仪表、剪贴板、清理以及拖动停靠和设置入口。
 using System.ComponentModel;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -19,12 +20,16 @@ public partial class MainWindow : Window
 {
     private const int WM_CLIPBOARDUPDATE = 0x031D;
     private const int WM_CANCELMODE = 0x001F;
+    private const int WM_WINDOWPOSCHANGING = 0x0046;
     private const int WM_DISPLAYCHANGE = 0x007E;
     private const int WM_SETTINGCHANGE = 0x001A;
+    private const uint SWP_NOSIZE = 0x0001;
+    private const uint SWP_NOMOVE = 0x0002;
     private const int SPI_SETWORKAREA = 0x002F;
     private const int CellCount = 6;
     private const double CellHeight = 9;
     private const double CellGap = 3;
+    private const int IdleSlideDuration = 230;
 
     private const double ShadowPad = 10;
     private const double VerticalGap = 12;
@@ -32,6 +37,7 @@ public partial class MainWindow : Window
     private const long TrimThresholdBytes = 64L * 1024 * 1024;
 
     private static readonly Brush SunkenBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0xF1, 0xDA)));
+    private static readonly Brush IdleSunkenBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xE8, 0xDF, 0xD1)));
     private static readonly Brush LitBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xC8, 0x6A, 0x43)));
     private static readonly Brush SoftBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xEE, 0xD9, 0xBF)));
     private static readonly Brush SoftHoverBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xE5, 0xC8, 0xAA)));
@@ -45,6 +51,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _idleTimer;
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly TranslateTransform _snapProgress = new();
+    private readonly RectangleGeometry _idleClip = new();
     private readonly bool _previewArmed = Environment.GetEnvironmentVariable("FLICK_ARMED") == "1";
     private readonly Popup _menu;
     private readonly Button _pauseMenuItem;
@@ -60,6 +67,8 @@ public partial class MainWindow : Window
     private bool _captured;
     private bool _armedVisual;
     private bool _isIdle;
+    private bool _changingIdleLayout;
+    private int? _idleClipEdge;
     private double _expandedCardHeight;
     private int _tickCount;
     // 帧探针：只在设置 FLICK_FRAME_LOG 环境变量时启用，用于量化拖动掉帧
@@ -83,6 +92,14 @@ public partial class MainWindow : Window
     private bool _menuFromTray;
 
     private enum Press { None, Rail, Button, Dragging }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowPosition
+    {
+        public IntPtr Window, InsertAfter;
+        public int X, Y, Width, Height;
+        public uint Flags;
+    }
 
     public MainWindow()
     {
@@ -125,6 +142,7 @@ public partial class MainWindow : Window
         Card.PreviewMouseRightButtonUp += (_, e) =>
         {
             e.Handled = true;
+            if (!_isIdle && ClipboardSection.Visibility == Visibility.Collapsed) Reposition();
             OpenMenu(fromTray: false);
         };
 
@@ -135,8 +153,8 @@ public partial class MainWindow : Window
             ScheduleSelfTrim();
             ResetIdleTimer();
         };
-        SizeChanged += (_, _) => { if (!_snapping && _press == Press.None) QueueGeometry(); };
-        DpiChanged += (_, _) => { if (!_snapping && _press == Press.None) QueueGeometry(); };
+        SizeChanged += (_, _) => { if (!_changingIdleLayout && !_snapping && _press == Press.None) QueueGeometry(); };
+        DpiChanged += (_, _) => { if ((!_snapping || _idleClipEdge.HasValue) && _press == Press.None) QueueGeometry(); };
     }
 
     // ---------------------------------------------------------------- 窗口
@@ -183,10 +201,12 @@ public partial class MainWindow : Window
         ApplyDockCorners(docked: true);
         if (!IsLoaded || _closed || NativeMethods.FindMonitor(_settings.DockScreenKey) is not { } monitor) return;
         StopSnap();
-        NativeMethods.MoveWindow(_hwnd, DockPoint(monitor));
+        SetIdleLayout(_isIdle);
+        _idleClipEdge = _isIdle ? GetScreenEdge(monitor) : null;
+        MoveRail(DockPoint(monitor, _idleClipEdge));
     }
 
-    private Point DockPoint(NativeMethods.MonitorArea monitor)
+    private Point DockPoint(NativeMethods.MonitorArea monitor, int? idleEdge = null)
     {
         var work = monitor.Work;
         var scale = monitor.Scale;
@@ -197,7 +217,38 @@ public partial class MainWindow : Window
             : work.Right - gap - (Width - ShadowPad) * scale;
         var (first, last) = DockRange(monitor, scale);
         var centerY = first + (last - first) * _settings.DockVertical;
+        if (idleEdge is int edge)
+        {
+            scale = WindowScale();
+            // 阴影留白左右等宽，窗口中线也是 52 DIP 卡片的中线。
+            x = edge - Width * scale / 2;
+        }
         return new Point(x, centerY - ActualHeight * scale / 2);
+    }
+
+    private int GetScreenEdge(NativeMethods.MonitorArea monitor)
+    {
+        var info = new NativeMethods.MONITORINFO { cbSize = (uint)Marshal.SizeOf<NativeMethods.MONITORINFO>() };
+        var screen = NativeMethods.GetMonitorInfo(monitor.Handle, ref info) ? info.rcMonitor : monitor.Work;
+        return _settings.DockSide == "left" ? screen.Left : screen.Right;
+    }
+
+    private void MoveRail(Point position)
+    {
+        if (_idleClipEdge is int edge)
+        {
+            // 邻屏接壤时仍沿停靠屏边缘裁切。
+            var origin = Rail.TranslatePoint(new Point(), this);
+            var cut = (edge - Math.Round(position.X)) / WindowScale() - origin.X;
+            var left = _settings.DockSide == "left" ? cut : -ShadowPad;
+            var right = _settings.DockSide == "left" ? Rail.ActualWidth + ShadowPad : cut;
+            _idleClip.Rect = new Rect(left, -Rail.Margin.Top, Math.Max(0, right - left),
+                Rail.ActualHeight + Rail.Margin.Top + Rail.Margin.Bottom);
+            Rail.Clip = _idleClip;
+        }
+        else if (Rail.Clip is not null) Rail.Clip = null;
+
+        NativeMethods.MoveWindow(_hwnd, position);
     }
 
     /// <summary>
@@ -405,6 +456,7 @@ public partial class MainWindow : Window
     // ---------------------------------------------------------------- 拖动
     private void OnPointerDown(object sender, MouseButtonEventArgs e)
     {
+        if (!_isIdle && ClipboardSection.Visibility == Visibility.Collapsed) Reposition();
         if (_press != Press.None || !NativeMethods.TryGetCursor(out _pointerDown)
             || !NativeMethods.GetWindowRect(_hwnd, out var bounds)) return;
 
@@ -634,11 +686,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SnapTo(Point target)
+    private void SnapTo(Point target, int duration = 180)
     {
-        if (Motion.Duration(180) == 0 || !NativeMethods.GetWindowRect(_hwnd, out var bounds))
+        if (Motion.Duration(duration) == 0 || !NativeMethods.GetWindowRect(_hwnd, out var bounds))
         {
-            NativeMethods.MoveWindow(_hwnd, target);
+            MoveRail(target);
             return;
         }
 
@@ -648,13 +700,13 @@ public partial class MainWindow : Window
         _snapping = true;
         CompositionTarget.Rendering += RenderSnap;
         // 以同一个 WPF 动画时钟提交 X/Y，避免混合 DPI 时分别写坐标触发两次重算。
-        Motion.To(_snapProgress, TranslateTransform.XProperty, 1, 180);
+        Motion.To(_snapProgress, TranslateTransform.XProperty, 1, duration);
     }
 
     private void RenderSnap(object? sender, EventArgs e)
     {
         var progress = _snapProgress.X;
-        NativeMethods.MoveWindow(_hwnd, _snapFrom + (_snapTarget - _snapFrom) * progress);
+        MoveRail(_snapFrom + (_snapTarget - _snapFrom) * progress);
         if (progress >= 1)
         {
             StopSnap();
@@ -752,17 +804,18 @@ public partial class MainWindow : Window
 
     private void Render()
     {
-        Paint(_cpuCells, _monitor.CpuPercent);
-        Paint(_memCells, _monitor.MemoryPercent);
+        var empty = ClipboardSection.Visibility == Visibility.Collapsed ? IdleSunkenBrush : SunkenBrush;
+        Paint(_cpuCells, _monitor.CpuPercent, empty);
+        Paint(_memCells, _monitor.MemoryPercent, empty);
     }
 
-    private static void Paint(Border[] cells, double percent)
+    private static void Paint(Border[] cells, double percent, Brush empty)
     {
         var lit = Math.Clamp((int)Math.Round(percent / 100.0 * cells.Length), 0, cells.Length);
         for (var i = 0; i < cells.Length; i++)
         {
             var isLit = i >= cells.Length - lit;
-            var brush = isLit ? LitBrush : SunkenBrush;
+            var brush = isLit ? LitBrush : empty;
             if (!ReferenceEquals(cells[i].Background, brush)) cells[i].Background = brush;
         }
     }
@@ -791,24 +844,35 @@ public partial class MainWindow : Window
 
     private void SetIdle(bool idle)
     {
-        if (_isIdle == idle) return;
+        if (_isIdle == idle || !IsLoaded || _closed
+            || NativeMethods.FindMonitor(_settings.DockScreenKey) is not { } monitor) return;
         _isIdle = idle;
+        StopSnap();
 
-        var duration = TimeSpan.FromMilliseconds(200);
-        var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
-        foreach (var section in new[] { ClipboardSection, CpuLabelSection, MemLabelSection, FlickSection })
+        if (idle)
         {
-            section.IsHitTestVisible = !idle;
-            Animate(section, HeightProperty, idle ? 0 : (double)section.GetAnimationBaseValue(HeightProperty));
-            Animate(section, OpacityProperty, idle ? 0 : 1);
+            SetIdleLayout(true);
+            _idleClipEdge = GetScreenEdge(monitor);
         }
-        Animate(MeterGap, HeightProperty, idle ? 3 : (double)MeterGap.GetAnimationBaseValue(HeightProperty));
 
-        void Animate(FrameworkElement element, DependencyProperty property, double target) =>
-            element.BeginAnimation(property, new DoubleAnimation((double)element.GetValue(property), target, duration)
-            {
-                EasingFunction = easing
-            });
+        var target = DockPoint(monitor, idle ? _idleClipEdge : null);
+        SnapTo(target, IdleSlideDuration);
+        if (!_snapping) Reposition();
+    }
+
+    private void SetIdleLayout(bool idle)
+    {
+        var visibility = idle ? Visibility.Collapsed : Visibility.Visible;
+        if (ClipboardSection.Visibility == visibility) return;
+
+        _changingIdleLayout = true;
+        ClipboardSection.Visibility = visibility;
+        CpuLabelSection.Visibility = visibility;
+        MemLabelSection.Visibility = visibility;
+        FlickSection.Visibility = visibility;
+        UpdateLayout();
+        _changingIdleLayout = false;
+        Render();
     }
 
     private void OnTick(object? sender, EventArgs e)
@@ -942,6 +1006,18 @@ public partial class MainWindow : Window
         {
             RefreshClipboard();
             handled = true;
+        }
+        else if (msg == WM_WINDOWPOSCHANGING && _changingIdleLayout)
+        {
+            // 在 WPF 提交新高度的同一次窗口操作中修正顶边，避免中间一帧偏离中心。
+            var position = Marshal.PtrToStructure<WindowPosition>(lParam);
+            if ((position.Flags & SWP_NOSIZE) == 0 && NativeMethods.GetWindowRect(hwnd, out var bounds))
+            {
+                position.X = bounds.Left;
+                position.Y = bounds.Top + (int)Math.Round((bounds.Height - position.Height) / 2.0);
+                position.Flags &= ~SWP_NOMOVE;
+                Marshal.StructureToPtr(position, lParam, false);
+            }
         }
         else if (msg == WM_DISPLAYCHANGE || (msg == WM_SETTINGCHANGE && wParam.ToInt64() == SPI_SETWORKAREA))
         {

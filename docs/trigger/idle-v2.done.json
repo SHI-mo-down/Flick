@@ -1,0 +1,10 @@
+{
+  "task_id": "idle-v2",
+  "fired_at": "2026-12-09T08:21:17.362Z",
+  "checks": 16,
+  "probes": [],
+  "kind": "code",
+  "build": "src/Flick.App",
+  "artifact": "src/Flick.App/bin/Release/net10.0-windows/Flick.exe",
+  "script": "scripts/qa/fire.mjs"
+}
