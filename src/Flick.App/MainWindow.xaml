@@ -45,7 +45,7 @@
         </Style>
     </Window.Resources>
 
-    <!-- 上下留出缩放和光晕的绘制空间，布局尺寸保持固定。 -->
+    <!-- 上下留出等量绘制空间，让窗口与卡片共用竖直中心。 -->
     <Grid Margin="10,16" RenderTransformOrigin="0.5,0.5">
         <Grid.RenderTransform>
             <ScaleTransform x:Name="RailScale" />
@@ -66,82 +66,96 @@
 
             <StackPanel>
                 <!-- 剪贴板字数：小胶囊 -->
-                <Border Background="#FFF5E6"
-                        BorderBrush="#D4B99D"
-                        BorderThickness="1"
-                        CornerRadius="7"
-                        Height="20"
-                        Margin="0,0,0,5">
-                    <Viewbox StretchDirection="DownOnly" Margin="1,0">
-                        <TextBlock x:Name="ClipLine"
-                                   Text="—"
-                                   FontSize="9"
-                                   FontWeight="SemiBold"
-                                   Foreground="#6A4B36" />
-                    </Viewbox>
-                </Border>
+                <Grid x:Name="ClipboardSection" Height="25" ClipToBounds="True">
+                    <Border Background="#FFF5E6"
+                            BorderBrush="#D4B99D"
+                            BorderThickness="1"
+                            CornerRadius="7"
+                            Height="20"
+                            VerticalAlignment="Top">
+                        <Viewbox StretchDirection="DownOnly" Margin="1,0">
+                            <TextBlock x:Name="ClipLine"
+                                       Text="—"
+                                       FontSize="9"
+                                       FontWeight="SemiBold"
+                                       Foreground="#6A4B36" />
+                        </Viewbox>
+                    </Border>
+                </Grid>
 
                 <!-- CPU 分组 -->
-                <Border Background="#CDB39B" CornerRadius="6" Padding="3" Margin="0,0,0,5">
+                <Border Background="#CDB39B" CornerRadius="6" Padding="3">
                     <StackPanel>
                         <StackPanel x:Name="CpuMeter" />
-                        <TextBlock Text="CPU"
-                                   FontSize="9"
-                                   FontWeight="SemiBold"
-                                   Foreground="#543C2D"
-                                   Height="12"
-                                   HorizontalAlignment="Center"
-                                   Margin="0,3,0,0" />
+                        <Grid x:Name="CpuLabelSection" Height="15" ClipToBounds="True">
+                            <TextBlock Text="CPU"
+                                       FontSize="9"
+                                       FontWeight="SemiBold"
+                                       Foreground="#543C2D"
+                                       Height="12"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Top"
+                                       Margin="0,3,0,0" />
+                        </Grid>
                     </StackPanel>
                 </Border>
 
+                <Border x:Name="MeterGap" Height="5" />
+
                 <!-- 内存分组 -->
-                <Border Background="#CDB39B" CornerRadius="6" Padding="3" Margin="0,0,0,5">
+                <Border Background="#CDB39B" CornerRadius="6" Padding="3">
                     <StackPanel>
                         <StackPanel x:Name="MemMeter" />
-                        <TextBlock Text="内存"
-                                   FontSize="9"
-                                   FontWeight="SemiBold"
-                                   Foreground="#543C2D"
-                                   Height="12"
-                                   HorizontalAlignment="Center"
-                                   Margin="0,3,0,0" />
+                        <Grid x:Name="MemLabelSection" Height="15" ClipToBounds="True">
+                            <TextBlock Text="内存"
+                                       FontSize="9"
+                                       FontWeight="SemiBold"
+                                       Foreground="#543C2D"
+                                       Height="12"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Top"
+                                       Margin="0,3,0,0" />
+                        </Grid>
                     </StackPanel>
                 </Border>
 
                 <!-- FLICK 按钮 -->
-                <Border x:Name="FlickButton"
-                        Height="28"
-                        CornerRadius="7"
-                        Background="#EED9BF"
-                        Cursor="Hand"
-                        RenderTransformOrigin="0.5,0.5">
-                    <Border.RenderTransform>
-                        <ScaleTransform x:Name="FlickScale" />
-                    </Border.RenderTransform>
-                    <Grid>
-                        <Border x:Name="ArmedButtonTint" Background="#E2A074" CornerRadius="7" Opacity="0" />
-                        <TextBlock x:Name="FlickText"
-                                   Text="FLICK"
-                                   TextAlignment="Center"
-                                   FontSize="9"
-                                   FontWeight="SemiBold"
-                                   Foreground="#543C2D"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center" />
-                        <TextBlock x:Name="ArmedHint"
-                                   Text="松开&#10;打开设置"
-                                   FontSize="9"
-                                   FontWeight="SemiBold"
-                                   Foreground="#302119"
-                                   LineHeight="11"
-                                   LineStackingStrategy="BlockLineHeight"
-                                   TextAlignment="Center"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   Opacity="0" />
-                    </Grid>
-                </Border>
+                <Grid x:Name="FlickSection" Height="33" ClipToBounds="True">
+                    <Border x:Name="FlickButton"
+                            Height="28"
+                            Margin="0,5,0,0"
+                            VerticalAlignment="Top"
+                            CornerRadius="7"
+                            Background="#EED9BF"
+                            Cursor="Hand"
+                            RenderTransformOrigin="0.5,0.5">
+                        <Border.RenderTransform>
+                            <ScaleTransform x:Name="FlickScale" />
+                        </Border.RenderTransform>
+                        <Grid>
+                            <Border x:Name="ArmedButtonTint" Background="#E2A074" CornerRadius="7" Opacity="0" />
+                            <TextBlock x:Name="FlickText"
+                                       Text="FLICK"
+                                       TextAlignment="Center"
+                                       FontSize="9"
+                                       FontWeight="SemiBold"
+                                       Foreground="#543C2D"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                            <TextBlock x:Name="ArmedHint"
+                                       Text="松开&#10;打开设置"
+                                       FontSize="9"
+                                       FontWeight="SemiBold"
+                                       Foreground="#302119"
+                                       LineHeight="11"
+                                       LineStackingStrategy="BlockLineHeight"
+                                       TextAlignment="Center"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Opacity="0" />
+                        </Grid>
+                    </Border>
+                </Grid>
             </StackPanel>
         </Border>
         <Grid x:Name="ArmedGlow" Opacity="0" IsHitTestVisible="False">

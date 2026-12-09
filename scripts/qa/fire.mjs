@@ -425,6 +425,35 @@ const TASKS = {
     build: 'src/Flick.App',
     artifact: 'src/Flick.App/bin/Release/net10.0-windows/Flick.exe',
   },
+
+  // ---------------------------------------------------------------- v2.1：闲置态
+  'idle-mode': {
+    kind: 'code',
+    project: 'src/Flick.App',
+    files: [
+      'src/Flick.App/MainWindow.xaml.cs',
+      'design/refine/idle.html',
+      'docs/23-闲置态.md',
+    ],
+    contains: [
+      ['src/Flick.App/MainWindow.xaml.cs', 'Idle', '没有闲置态实现'],
+      ['src/Flick.App/MainWindow.xaml.cs', 'ApplyDockCorners', '贴边直角逻辑被删了'],
+      ['src/Flick.App/MainWindow.xaml.cs', 'CellCount = 6', '格子数不是 6'],
+      ['src/Flick.App/MainWindow.xaml.cs', 'TrayIcon', '托盘逻辑被删了'],
+    ],
+    notContains: [
+      ['src/Flick.App/SettingsWindow.xaml', 'ComboBox', '又用回系统下拉框了'],
+      ['src/Flick.App/MainWindow.xaml.cs', '_hotZone.Present(', '热区浮层又回来了'],
+    ],
+    lightColor: 'src/Flick.App/MainWindow.xaml.cs',
+    maxWidth: 54,
+    render: {
+      html: 'design/refine/idle.html', shot: 'assets/shots/idle-state.png',
+      w: 900, h: 700, dsf: 2, label: '闲置态参考稿',
+    },
+    build: 'src/Flick.App',
+    artifact: 'src/Flick.App/bin/Release/net10.0-windows/Flick.exe',
+  },
 };
 
 // ------------------------------------------------------------------ 基础工具

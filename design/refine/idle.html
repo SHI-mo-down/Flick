@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FLICK 竖轨 · 闲置态</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #FAF0E0;
+      --ink: #302119;
+      --muted: #6A4B36;
+      --line: #D4B99D;
+      --group: #CDB39B;
+      --empty: #FFF1DA;
+      --lit: #C86A43;
+      --button: #EED9BF;
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #F4E8D7; color: var(--ink); }
+    main { max-width: 900px; margin: auto; padding: 26px 28px 32px; }
+    header { margin-bottom: 22px; }
+    h1 { margin: 0 0 6px; font-size: 27px; font-weight: 650; }
+    p { margin: 0; font-size: 13px; line-height: 1.55; }
+    header p, .notes p { color: var(--muted); }
+    .comparisons { display: grid; grid-template-columns: 292px minmax(0, 1fr); gap: 16px; }
+    .comparison { border: 1px solid var(--line); background: #FFF5E6; border-radius: 8px; overflow: hidden; }
+    h2 { margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 14px; }
+    .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    figure { margin: 0; min-width: 0; }
+    figure + figure { border-left: 1px solid var(--line); }
+    figcaption {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .stage {
+      position: relative;
+      display: grid;
+      align-items: center;
+      justify-items: end;
+      height: calc(251px * var(--scale) + 48px);
+      overflow: hidden;
+      background: #382820;
+    }
+    .stage::before {
+      content: "";
+      position: absolute;
+      inset: 50% 0 auto;
+      border-top: 1px dashed #A48268;
+    }
+    .rail {
+      position: relative;
+      display: grid;
+      grid-template-rows: 20px 90px 90px 28px;
+      gap: 5px;
+      width: 52px;
+      padding: 4px;
+      background: var(--paper);
+      border-radius: 9px 0 0 9px;
+      box-shadow: 0 0 0 2px #51342217, 0 0 0 3px #5134220B;
+      color: #543C2D;
+      text-align: center;
+      font-size: 9px;
+      font-weight: 600;
+      line-height: 12px;
+      zoom: var(--scale);
+    }
+    .clip, .button { display: grid; place-items: center; border-radius: 7px; }
+    .clip { border: 1px solid var(--line); background: #FFF5E6; color: var(--ink); }
+    .button { background: var(--button); }
+    .group { border-radius: 6px; background: var(--group); padding: 3px; }
+    .cells { display: grid; gap: 3px; }
+    .cell { height: 9px; border-radius: 2px; background: var(--empty); }
+    .cpu .cell:nth-child(n+5), .memory .cell:nth-child(n+2) { background: var(--lit); }
+    .label { margin-top: 3px; }
+    .idle .rail { grid-template-rows: 75px 75px; gap: 3px; }
+    .idle :is(.clip, .label, .button) { display: none; }
+    .notes { padding: 14px; }
+
+    @media (max-width: 760px) {
+      .comparisons { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 400px) {
+      main { padding-inline: 10px; }
+      figcaption { padding-inline: 7px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>FLICK 竖轨闲置态</h1>
+      <p>鼠标离开竖轨 8 秒后收起，移回任意位置即展开。</p>
+    </header>
+    <div class="comparisons">
+      <section aria-labelledby="actual-heading">
+        <div class="comparison" style="--scale: 1">
+          <h2 id="actual-heading">1:1 实际尺寸</h2>
+          <div class="pair">
+            <figure>
+              <figcaption><strong>常态</strong><span>251 DIP 高</span></figcaption>
+              <div class="stage"></div>
+            </figure>
+            <figure class="idle">
+              <figcaption><strong>闲置</strong><span>161 DIP 高</span></figcaption>
+              <div class="stage"></div>
+            </figure>
+          </div>
+          <div class="notes">
+            <p>卡片宽 52 DIP，闲置高度为常态的 64.14%。虚线标示两种状态共用的竖直中心。</p>
+          </div>
+        </div>
+      </section>
+      <section class="comparison" style="--scale: 3" aria-labelledby="detail-heading">
+        <h2 id="detail-heading">3× 放大对照</h2>
+        <div class="pair">
+          <figure>
+            <figcaption><strong>常态</strong><span>251 DIP 高</span></figcaption>
+            <div class="stage"></div>
+          </figure>
+          <figure class="idle">
+            <figcaption><strong>闲置</strong><span>161 DIP 高</span></figcaption>
+            <div class="stage"></div>
+          </figure>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <template id="rail">
+    <div class="rail">
+      <div class="clip">128 字符</div>
+      <div class="group cpu" role="img" aria-label="CPU，点亮六格中的两格">
+        <div class="cells" aria-hidden="true">
+          <span class="cell"></span><span class="cell"></span><span class="cell"></span>
+          <span class="cell"></span><span class="cell"></span><span class="cell"></span>
+        </div>
+        <div class="label">CPU</div>
+      </div>
+      <div class="group memory" role="img" aria-label="内存，点亮六格中的五格">
+        <div class="cells" aria-hidden="true">
+          <span class="cell"></span><span class="cell"></span><span class="cell"></span>
+          <span class="cell"></span><span class="cell"></span><span class="cell"></span>
+        </div>
+        <div class="label">内存</div>
+      </div>
+      <div class="button">FLICK</div>
+    </div>
+  </template>
+  <script>
+    const rail = document.querySelector('#rail');
+    for (const stage of document.querySelectorAll('.stage')) {
+      stage.append(rail.content.cloneNode(true));
+    }
+  </script>
+</body>
+</html>

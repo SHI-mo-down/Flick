@@ -42,6 +42,7 @@ public partial class MainWindow : Window
     private readonly Border[] _cpuCells = new Border[CellCount];
     private readonly Border[] _memCells = new Border[CellCount];
     private readonly DispatcherTimer _timer;
+    private readonly DispatcherTimer _idleTimer;
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly TranslateTransform _snapProgress = new();
     private readonly bool _previewArmed = Environment.GetEnvironmentVariable("FLICK_ARMED") == "1";
@@ -58,6 +59,8 @@ public partial class MainWindow : Window
     private bool _showOverFullscreen;
     private bool _captured;
     private bool _armedVisual;
+    private bool _isIdle;
+    private double _expandedCardHeight;
     private int _tickCount;
     // 帧探针：只在设置 FLICK_FRAME_LOG 环境变量时启用，用于量化拖动掉帧
     private readonly System.Diagnostics.Stopwatch _frameClock = new();
@@ -100,6 +103,18 @@ public partial class MainWindow : Window
         _timer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, OnTick, Dispatcher);
         _timer.Start();
 
+        _idleTimer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher)
+        {
+            Interval = TimeSpan.FromSeconds(8)
+        };
+        _idleTimer.Tick += OnIdleTick;
+        Card.MouseEnter += (_, _) =>
+        {
+            SetIdle(false);
+            ResetIdleTimer();
+        };
+        Card.MouseLeave += (_, _) => ResetIdleTimer();
+
         FlickButton.MouseEnter += (_, _) => UpdateFlickBackground();
         FlickButton.MouseLeave += (_, _) => UpdateFlickBackground();
         Card.PreviewMouseLeftButtonDown += OnPointerDown;
@@ -113,7 +128,13 @@ public partial class MainWindow : Window
             OpenMenu(fromTray: false);
         };
 
-        Loaded += (_, _) => { Reposition(); ScheduleSelfTrim(); };
+        Loaded += (_, _) =>
+        {
+            if (_expandedCardHeight == 0) _expandedCardHeight = Card.ActualHeight;
+            Reposition();
+            ScheduleSelfTrim();
+            ResetIdleTimer();
+        };
         SizeChanged += (_, _) => { if (!_snapping && _press == Press.None) QueueGeometry(); };
         DpiChanged += (_, _) => { if (!_snapping && _press == Press.None) QueueGeometry(); };
     }
@@ -153,6 +174,7 @@ public partial class MainWindow : Window
         if (_hwnd != IntPtr.Zero) NativeMethods.RemoveClipboardFormatListener(_hwnd);
         _source?.RemoveHook(WndProc);
         _timer.Stop();
+        _idleTimer.Stop();
         base.OnClosed(e);
     }
 
@@ -194,7 +216,8 @@ public partial class MainWindow : Window
 
     private (double First, double Last) DockRange(NativeMethods.MonitorArea monitor, double scale)
     {
-        var halfCard = Card.ActualHeight * scale / 2;
+        // 停靠比例始终按展开高度解释，收起时只移动窗口顶边。
+        var halfCard = _expandedCardHeight * scale / 2;
         var halfWork = monitor.Work.Height / 2.0;
         var inset = Math.Min(halfWork, halfCard + VerticalGap * scale);
         return (monitor.Work.Top + inset, monitor.Work.Bottom - inset);
@@ -310,7 +333,13 @@ public partial class MainWindow : Window
 
         var window = new SettingsWindow(_settings, SetClipboardEnabled, SelectCleanMode, Close, monitor, previousWindow);
         _settingsWindow = window;
-        window.Closed += (_, _) => _settingsWindow = null;
+        SetIdle(false);
+        ResetIdleTimer();
+        window.Closed += (_, _) =>
+        {
+            _settingsWindow = null;
+            ResetIdleTimer();
+        };
         SyncSettingsCleanMode();
         window.Open();
     }
@@ -397,6 +426,7 @@ public partial class MainWindow : Window
         _pressScale = WindowScale();
         _grabDip = (_pointerDown - new Point(bounds.Left, bounds.Top)) / _pressScale;
         _press = button ? Press.Button : Press.Rail;
+        ResetIdleTimer();
         if (button) SetButtonPressed(true);
         else
         {
@@ -531,6 +561,7 @@ public partial class MainWindow : Window
         SetArmed(false);
         Card.ClearValue(CursorProperty);
         if (Card.IsMouseCaptured) Card.ReleaseMouseCapture();
+        ResetIdleTimer();
     }
 
     private void WriteFrameLog()
@@ -743,6 +774,43 @@ public partial class MainWindow : Window
     }
 
     // ---------------------------------------------------------------- 行为
+    private bool CanIdle => IsLoaded && !_closed && !_previewArmed && !Card.IsMouseOver
+        && _press == Press.None && _settingsWindow is null && !_busy;
+
+    private void ResetIdleTimer()
+    {
+        _idleTimer.Stop();
+        if (!_isIdle && CanIdle) _idleTimer.Start();
+    }
+
+    private void OnIdleTick(object? sender, EventArgs e)
+    {
+        _idleTimer.Stop();
+        if (CanIdle) SetIdle(true);
+    }
+
+    private void SetIdle(bool idle)
+    {
+        if (_isIdle == idle) return;
+        _isIdle = idle;
+
+        var duration = TimeSpan.FromMilliseconds(200);
+        var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+        foreach (var section in new[] { ClipboardSection, CpuLabelSection, MemLabelSection, FlickSection })
+        {
+            section.IsHitTestVisible = !idle;
+            Animate(section, HeightProperty, idle ? 0 : (double)section.GetAnimationBaseValue(HeightProperty));
+            Animate(section, OpacityProperty, idle ? 0 : 1);
+        }
+        Animate(MeterGap, HeightProperty, idle ? 3 : (double)MeterGap.GetAnimationBaseValue(HeightProperty));
+
+        void Animate(FrameworkElement element, DependencyProperty property, double target) =>
+            element.BeginAnimation(property, new DoubleAnimation((double)element.GetValue(property), target, duration)
+            {
+                EasingFunction = easing
+            });
+    }
+
     private void OnTick(object? sender, EventArgs e)
     {
         _monitor.Sample();
@@ -796,6 +864,7 @@ public partial class MainWindow : Window
     {
         if (_busy || _changingCleanAccess) return;
         _busy = true;
+        ResetIdleTimer();
 
         FlickButton.Background = SoftHoverBrush;
         FlickText.Text = "写回中…";
@@ -858,6 +927,7 @@ public partial class MainWindow : Window
         FlickText.Text = "FLICK";
         FlickButton.ToolTip = null;
         _busy = false;
+        ResetIdleTimer();
         UpdateFlickBackground();
         Render();
     }
