@@ -31,7 +31,19 @@ internal static class ElevatedClean
 
     private sealed record Request(Guid Id, string Mode, int ParentPid, int ForegroundPid, DateTimeOffset Expires);
     private sealed record Reply(Guid Id, MemoryCleaner.Result Result);
-    internal sealed record Status(Guid Id, bool Success, string Message);
+    private sealed record Status(Guid Id, bool Success, string Message);
+    internal enum MaintenanceResult { Success, Cancelled, Failed }
+
+    public static bool HasOwnedTask()
+    {
+        try
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            var task = FindTask(ConnectScheduler());
+            return task is not null && IsOwner(task.Definition, identity);
+        }
+        catch (Exception e) when (IsOperationalError(e)) { return false; }
+    }
 
     public static bool IsTaskInstalled()
     {
@@ -53,12 +65,26 @@ internal static class ElevatedClean
         catch (Exception e) when (IsOperationalError(e)) { return false; }
     }
 
-    public static Task<Status> InstallTask() => IsTaskInstalled()
-        ? Task.FromResult(new Status(Guid.Empty, true, "已启用，清理时可直接运行"))
-        : StartMaintenance("--install-task");
-    public static Task<Status> RemoveTask() => StartMaintenance("--remove-task");
+    public static bool RestoreGentleIfTaskUnavailable(AppSettings settings)
+    {
+        if (settings.CleanMode == MemoryCleaner.Gentle || IsTaskInstalled()) return false;
+        settings.CleanMode = MemoryCleaner.Gentle;
+        settings.Save();
+        return true;
+    }
 
-    private static async Task<Status> StartMaintenance(string command)
+    public static async Task<MaintenanceResult> PrepareTask()
+    {
+        if (IsTaskInstalled()) return MaintenanceResult.Success;
+
+        var result = await StartMaintenance("--install-task").ConfigureAwait(false);
+        return result == MaintenanceResult.Success && !IsTaskInstalled() ? MaintenanceResult.Failed : result;
+    }
+
+    public static async Task<bool> RemoveTask() =>
+        await StartMaintenance("--remove-task").ConfigureAwait(false) == MaintenanceResult.Success;
+
+    private static async Task<MaintenanceResult> StartMaintenance(string command)
     {
         var id = Guid.NewGuid();
         try
@@ -77,17 +103,19 @@ internal static class ElevatedClean
             using var process = Process.Start(start) ?? throw new InvalidOperationException();
             await process.WaitForExitAsync().ConfigureAwait(false);
             var status = ReadJson<Status>(StatusPath);
-            if (status?.Id == id) return status;
-            var message = process.ExitCode == 740 ? "请使用当前管理员账户授权" : "无法更新计划任务";
-            return new Status(id, false, message);
+            if (status is { Success: true } && status.Id == id) return MaintenanceResult.Success;
+
+            Trace.TraceWarning(status?.Id == id ? status.Message : $"计划任务维护退出码 {process.ExitCode}");
+            return MaintenanceResult.Failed;
         }
         catch (Win32Exception e) when (e.NativeErrorCode == ErrorCancelled)
         {
-            return new Status(id, false, "已取消");
+            return MaintenanceResult.Cancelled;
         }
         catch (Exception e) when (IsOperationalError(e))
         {
-            return new Status(id, false, "无法更新计划任务");
+            Trace.TraceWarning(e.Message);
+            return MaintenanceResult.Failed;
         }
     }
 
@@ -269,9 +297,21 @@ internal static class ElevatedClean
 
     private static bool IsOwner(dynamic definition, WindowsIdentity identity)
     {
-        string user = definition.Principal.UserId;
-        return string.Equals(user, identity.User?.Value, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(user, identity.Name, StringComparison.OrdinalIgnoreCase);
+        // 计划任务里存的主体可能是完整 SID、DOMAIN\name，也可能只有裸账户名
+        // （实测本机 COM 返回的就是 "35046"），三种形式都要认。
+        var user = (string?)definition.Principal.UserId;
+        if (string.IsNullOrEmpty(user)) return false;
+
+        if (string.Equals(user, identity.User?.Value, StringComparison.OrdinalIgnoreCase)) return true;
+        if (string.Equals(user, identity.Name, StringComparison.OrdinalIgnoreCase)) return true;
+
+        return string.Equals(BareName(user), BareName(identity.Name), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string BareName(string value)
+    {
+        var slash = value.LastIndexOf('\\');
+        return slash >= 0 && slash < value.Length - 1 ? value[(slash + 1)..] : value;
     }
 
     private static void PrepareWorkerDirectory()

@@ -12,17 +12,14 @@
       --ivory: #FFF6E9;
       --ink: #302119;
       --muted: #6C5141;
+      --coral-error: #A44334;
       --line: #D9C4AF;
       --segment: #E2A074;
       --track-on: #85573D;
-      --action: #AC4923;
-      --action-hover: #9E401C;
-      --action-pressed: #893717;
       --soft-action: #F6D1B6;
       --soft-hover: #F1C09E;
       --soft-pressed: #EDB18B;
       --soft-ink: #773012;
-      --action-disabled: #F3DCC6;
       font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
       color: var(--ink);
       background: #E8D8C6;
@@ -37,7 +34,7 @@
     .heading { display: flex; gap: 12px; flex-wrap: wrap; align-items: baseline; justify-content: space-between; }
     .heading a, figcaption { font-size: 12px; line-height: 20px; color: var(--muted); }
     figcaption { margin-bottom: 12px; }
-    .reference { display: grid; grid-template-columns: repeat(2, 320px); align-items: start; gap: 24px 40px; margin-top: 16px; }
+    .reference { display: grid; grid-template-columns: repeat(auto-fit, 320px); justify-content: space-between; align-items: start; gap: 24px; margin-top: 16px; }
     .spec { grid-column: 1 / -1; border-top: 1px solid var(--muted); padding-top: 12px; }
     .spec h2 { margin-bottom: 8px; }
     .palette { display: grid; grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); gap: 4px 16px; margin: 0; }
@@ -114,27 +111,22 @@
     }
     .segments button:hover { border-color: var(--line); }
     .segments button[aria-checked="true"] { background: var(--segment); }
-    .mode-description { margin: 8px 0; }
-    .settings-card .action {
+    .mode-status { margin-top: 8px; }
+    .mode-status.failed { color: var(--coral-error); }
+    .settings-card .soft-action {
       height: 32px; padding: 0 12px; font-size: 11px;
-      background: var(--action); color: var(--ivory);
+      background: var(--soft-action); color: var(--soft-ink);
     }
-    .settings-card .action:hover { background: var(--action-hover); }
-    .settings-card .action:active { background: var(--action-pressed); border-color: var(--muted); }
-    .settings-card .task-action { display: block; min-width: 120px; }
-    .settings-card .soft-action { background: var(--soft-action); color: var(--soft-ink); }
     .settings-card .soft-action:hover { background: var(--soft-hover); }
-    .settings-card .soft-action:active { background: var(--soft-pressed); }
-    .settings-card .action:disabled { background: var(--action-disabled); color: var(--muted); cursor: default; }
-    .task-status { margin-top: 4px; }
+    .settings-card .soft-action:active { background: var(--soft-pressed); border-color: var(--muted); }
     .card-footer {
       position: absolute; inset: auto 16px 16px; height: 44px; padding-top: 12px;
       display: flex; justify-content: space-between; align-items: center;
     }
     .card-footer::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: var(--line); }
     .version { font-size: 10px; color: var(--muted); }
-    @media (max-width: 711px) {
-      .reference { grid-template-columns: 1fr; gap: 32px; }
+    @media (min-width: 1040px) { main { width: 1008px; } }
+    @media (max-width: 695px) {
       .zoom-view { margin-inline: 0; padding-inline: 0; }
     }
     @media (max-width: 360px) { main { width: max(320px, calc(100% - 32px)); } }
@@ -148,24 +140,28 @@
     </header>
     <section class="reference" aria-label="清理授权状态与颜色规格">
       <figure>
-        <figcaption>未启用 · 1:1 · 320 × 420</figcaption>
-        <div class="preview" data-state="disabled"></div>
+        <figcaption>温和 · 1:1 · 320 × 420</figcaption>
+        <div class="preview" data-state="gentle"></div>
       </figure>
       <figure>
-        <figcaption>已启用 · 1:1 · 320 × 420</figcaption>
-        <div class="preview" data-state="enabled"></div>
+        <figcaption>彻底 · 1:1 · 320 × 420</figcaption>
+        <div class="preview" data-state="ready"></div>
+      </figure>
+      <figure>
+        <figcaption>取消授权后 · 1:1 · 320 × 420</figcaption>
+        <div class="preview" data-state="cancelled"></div>
       </figure>
       <aside class="spec">
         <h2>对比度</h2>
         <table>
           <thead><tr><th scope="col">比较项</th><th scope="col">实测</th><th scope="col">底线</th></tr></thead>
           <tbody>
-            <tr><th scope="row">启用彻底清理 · 文字与底色</th><td>5.26</td><td>4.50</td></tr>
-            <tr><th scope="row">移除 / 退出 · 文字与底色</th><td>6.64</td><td>4.50</td></tr>
-            <tr><th scope="row">按钮各状态最低值（浅橘按下）</th><td>5.08</td><td>4.50</td></tr>
+            <tr><th scope="row">退出按钮 · 文字与底色</th><td>6.64</td><td>4.50</td></tr>
+            <tr><th scope="row">退出按钮最低值（按下）</th><td>5.08</td><td>4.50</td></tr>
             <tr><th scope="row">正文与卡片底</th><td>13.71</td><td>4.50</td></tr>
             <tr><th scope="row">说明与卡片底 / 分组底</th><td>6.44 / 5.73</td><td>4.50</td></tr>
             <tr><th scope="row">次要文字与卡片底</th><td>6.44</td><td>3.50</td></tr>
+            <tr><th scope="row">状态行与卡片底（正常 / 失败）</th><td>6.44 / 5.42</td><td>4.50</td></tr>
             <tr><th scope="row">选中段与未选中段</th><td>1.74</td><td>1.60</td></tr>
             <tr><th scope="row">开轨道与关轨道</th><td>3.64</td><td>2.00</td></tr>
             <tr><th scope="row">竖轨卡片与分组（常态 / 上膛）</th><td>1.77 / 1.54</td><td>1.35</td></tr>
@@ -183,21 +179,18 @@
           <div><dt style="background:var(--track-on)" aria-hidden="true"></dt><dd>开轨 #85573D</dd></div>
           <div><dt style="background:var(--ink)" aria-hidden="true"></dt><dd>正文 #302119</dd></div>
           <div><dt style="background:var(--muted)" aria-hidden="true"></dt><dd>说明 #6C5141</dd></div>
-          <div><dt style="background:var(--action)" aria-hidden="true"></dt><dd>启用按钮 #AC4923</dd></div>
-          <div><dt style="background:var(--action-hover)" aria-hidden="true"></dt><dd>启用悬停 #9E401C</dd></div>
-          <div><dt style="background:var(--action-pressed)" aria-hidden="true"></dt><dd>启用按下 #893717</dd></div>
-          <div><dt style="background:var(--ivory)" aria-hidden="true"></dt><dd>启用文字 / 开滑块 #FFF6E9</dd></div>
-          <div><dt style="background:var(--soft-action)" aria-hidden="true"></dt><dd>移除 / 退出按钮 #F6D1B6</dd></div>
-          <div><dt style="background:var(--soft-hover)" aria-hidden="true"></dt><dd>移除 / 退出悬停 #F1C09E</dd></div>
-          <div><dt style="background:var(--soft-pressed)" aria-hidden="true"></dt><dd>移除 / 退出按下 #EDB18B</dd></div>
-          <div><dt style="background:var(--soft-ink)" aria-hidden="true"></dt><dd>移除 / 退出文字 #773012</dd></div>
-          <div><dt style="background:var(--action-disabled)" aria-hidden="true"></dt><dd>暂不可用按钮 #F3DCC6</dd></div>
+          <div><dt style="background:var(--coral-error)" aria-hidden="true"></dt><dd>失败状态 #A44334</dd></div>
+          <div><dt style="background:var(--ivory)" aria-hidden="true"></dt><dd>开滑块 #FFF6E9</dd></div>
+          <div><dt style="background:var(--soft-action)" aria-hidden="true"></dt><dd>退出按钮 #F6D1B6</dd></div>
+          <div><dt style="background:var(--soft-hover)" aria-hidden="true"></dt><dd>退出悬停 #F1C09E</dd></div>
+          <div><dt style="background:var(--soft-pressed)" aria-hidden="true"></dt><dd>退出按下 #EDB18B</dd></div>
+          <div><dt style="background:var(--soft-ink)" aria-hidden="true"></dt><dd>退出文字 #773012</dd></div>
         </dl>
       </aside>
     </section>
     <figure class="enlarged" id="enlarged">
-      <figcaption>未启用 · 细节放大 2× · 640 × 840</figcaption>
-      <div class="zoom-view"><div class="preview zoom-stage"></div></div>
+      <figcaption>准备失败后 · 细节放大 2× · 640 × 840</figcaption>
+      <div class="zoom-view"><div class="preview zoom-stage" data-state="failed"></div></div>
     </figure>
   </main>
   <template id="settings">
@@ -223,20 +216,17 @@
         <button type="button" role="radio" aria-checked="false" data-mode="standard" tabindex="-1">标准</button>
         <button type="button" role="radio" aria-checked="false" data-mode="thorough" tabindex="-1">彻底</button>
       </div>
-      <p class="hint mode-description">清理后台进程工作集，无需管理员权限。</p>
-      <button class="action task-action" type="button">启用彻底清理</button>
-      <p class="hint task-status">标准与彻底共用一次管理员授权</p>
+      <p class="hint mode-status" aria-live="polite">只清理后台进程，无需管理员权限</p>
       <footer class="card-footer">
         <span class="version">FLICK 0.1.0</span>
-        <button class="action soft-action" type="button">退出 FLICK</button>
+        <button class="soft-action" type="button">退出 FLICK</button>
       </footer>
     </section>
   </template>
   <script>
-    const descriptions = {
-      gentle: '清理后台进程工作集，无需管理员权限。',
-      standard: '额外清理低优先级缓存。',
-      thorough: '清理全局缓存和工作集，可能暂时增加磁盘活动。'
+    const failures = {
+      cancelled: '未获得管理员授权',
+      failed: '无法准备管理员权限'
     };
     const template = document.querySelector('#settings');
     document.querySelectorAll('.preview').forEach(preview => {
@@ -245,20 +235,25 @@
         toggle.addEventListener('click', () => toggle.setAttribute('aria-checked', toggle.getAttribute('aria-checked') === 'false'));
       });
       const modes = [...preview.querySelectorAll('[data-mode]')];
-      const select = selected => {
+      const status = preview.querySelector('.mode-status');
+      const failure = failures[preview.dataset.state];
+      let selected = modes.find(mode => mode.dataset.mode === (preview.dataset.state === 'ready' ? 'thorough' : 'gentle'));
+      const render = warning => {
         modes.forEach(mode => {
           mode.setAttribute('aria-checked', String(mode === selected));
           mode.tabIndex = mode === selected ? 0 : -1;
         });
-        preview.querySelector('.mode-description').textContent = descriptions[selected.dataset.mode];
+        status.classList.toggle('failed', Boolean(warning));
+        status.textContent = warning ? `${warning}，已保持${selected.textContent}模式`
+          : selected.dataset.mode === 'gentle' ? '只清理后台进程，无需管理员权限' : '清理时将直接以管理员身份运行';
       };
-      if (preview.dataset.state === 'enabled') {
-        const task = preview.querySelector('.task-action');
-        task.classList.add('soft-action');
-        task.textContent = '已启用 · 移除';
-        preview.querySelector('.task-status').textContent = '清理时将直接以管理员身份运行';
-        select(modes.find(mode => mode.dataset.mode === 'thorough'));
-      }
+      const select = requested => {
+        const warning = requested.dataset.mode === 'gentle' ? null : failure;
+        if (!warning) selected = requested;
+        render(warning);
+        selected.focus();
+      };
+      render(failure);
       modes.forEach((mode, index) => {
         mode.addEventListener('click', () => select(mode));
         mode.addEventListener('keydown', event => {
@@ -267,7 +262,6 @@
           event.preventDefault();
           const next = modes[(index + step + modes.length) % modes.length];
           select(next);
-          next.focus();
         });
       });
     });

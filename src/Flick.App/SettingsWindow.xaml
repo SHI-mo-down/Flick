@@ -13,6 +13,7 @@
         <SolidColorBrush x:Key="Ivory" Color="#FFF6E9" />
         <SolidColorBrush x:Key="Ink" Color="#302119" />
         <SolidColorBrush x:Key="Muted" Color="#6C5141" />
+        <SolidColorBrush x:Key="CoralError" Color="#A44334" />
         <SolidColorBrush x:Key="Line" Color="#D9C4AF" />
         <SolidColorBrush x:Key="SegmentFill" Color="#E2A074" />
         <SolidColorBrush x:Key="TrackOn" Color="#85573D" />
@@ -67,26 +68,14 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
-        <Style x:Key="ActionButton" TargetType="Button" BasedOn="{StaticResource QuietButton}">
-            <Setter Property="Background" Value="#AC4923" />
-            <Setter Property="Foreground" Value="{StaticResource Ivory}" />
+        <Style x:Key="SoftActionButton" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+            <Setter Property="Background" Value="#F6D1B6" />
+            <Setter Property="Foreground" Value="#773012" />
             <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#9E401C" />
-                </Trigger>
-                <Trigger Property="IsPressed" Value="True">
-                    <Setter Property="Background" Value="#893717" />
-                </Trigger>
                 <Trigger Property="IsEnabled" Value="False">
                     <Setter Property="Background" Value="#F3DCC6" />
                     <Setter Property="Foreground" Value="{StaticResource Muted}" />
                 </Trigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="SoftActionButton" TargetType="Button" BasedOn="{StaticResource ActionButton}">
-            <Setter Property="Background" Value="#F6D1B6" />
-            <Setter Property="Foreground" Value="#773012" />
-            <Style.Triggers>
                 <MultiTrigger>
                     <MultiTrigger.Conditions>
                         <Condition Property="IsEnabled" Value="True" />
@@ -226,7 +215,7 @@
                 <Grid Height="40" Margin="0,0,0,8">
                     <Border Background="{StaticResource Panel}" CornerRadius="10"
                             BorderBrush="{StaticResource Line}" BorderThickness="1" />
-                    <UniformGrid x:Name="CleanModeSelector" Rows="1" Margin="4" IsEnabled="False"
+                    <UniformGrid x:Name="CleanModeSelector" Rows="1" Margin="4"
                                  AutomationProperties.Name="内存清理档位"
                                  KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle">
                         <RadioButton Style="{StaticResource CleanModeOption}" Tag="gentle" Content="温和"
@@ -237,11 +226,8 @@
                                      AutomationProperties.HelpText="清理全局缓存和工作集，可能暂时增加磁盘活动。" />
                     </UniformGrid>
                 </Grid>
-                <TextBlock x:Name="ModeDescription" Style="{StaticResource Hint}" Height="16" Margin="0,0,0,8" />
-                <Button x:Name="TaskButton" Content="启用彻底清理" IsEnabled="False" HorizontalAlignment="Left"
-                        MinWidth="120" Style="{StaticResource ActionButton}" Click="OnTaskButtonClick" />
-                <TextBlock x:Name="TaskStatus" Text="正在检查授权…" Style="{StaticResource Hint}"
-                           Height="16" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock x:Name="CleanModeStatus" Style="{StaticResource Hint}" Height="16"
+                           AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
             <Grid Height="44" VerticalAlignment="Bottom">
                 <Border Height="1" VerticalAlignment="Top" Background="{StaticResource Line}" />

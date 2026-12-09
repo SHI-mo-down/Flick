@@ -1,0 +1,10 @@
+{
+  "task_id": "mode-auto",
+  "fired_at": "2026-12-09T05:46:37.474Z",
+  "checks": 18,
+  "probes": [],
+  "kind": "code",
+  "build": "src/Flick.App",
+  "artifact": "src/Flick.App/bin/Release/net10.0-windows/Flick.exe",
+  "script": "scripts/qa/fire.mjs"
+}

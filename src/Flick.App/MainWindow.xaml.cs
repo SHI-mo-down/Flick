@@ -47,6 +47,7 @@ public partial class MainWindow : Window
     private readonly bool _previewArmed = Environment.GetEnvironmentVariable("FLICK_ARMED") == "1";
     private readonly Popup _menu;
     private readonly Button _pauseMenuItem;
+    private readonly Button _revokeMenuItem;
 
     private HwndSource? _source;
     private TrayIcon? _trayIcon;
@@ -72,6 +73,8 @@ public partial class MainWindow : Window
     private double _pressScale;
     private Press _press;
     private SettingsWindow? _settingsWindow;
+    private string? _cleanModeNotice;
+    private bool _changingCleanAccess;
     private IntPtr _beforeMenu;
     private NativeMethods.MonitorArea? _menuMonitor;
     private bool _menuFromTray;
@@ -81,6 +84,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+
+        if (ElevatedClean.RestoreGentleIfTaskUnavailable(_settings))
+            _cleanModeNotice = "未找到可用的管理员清理任务，已恢复温和模式";
 
         BuildMeter(CpuMeter, _cpuCells);
         BuildMeter(MemMeter, _memCells);
@@ -100,7 +106,7 @@ public partial class MainWindow : Window
         Card.PreviewMouseLeftButtonUp += OnPointerUp;
         Card.LostMouseCapture += (_, _) => CancelPress();
 
-        _menu = BuildMenu(out _pauseMenuItem);
+        _menu = BuildMenu(out _pauseMenuItem, out _revokeMenuItem);
         Card.PreviewMouseRightButtonUp += (_, e) =>
         {
             e.Handled = true;
@@ -124,12 +130,14 @@ public partial class MainWindow : Window
         _source?.AddHook(WndProc);
 
         NativeMethods.AddClipboardFormatListener(_hwnd);
-        _trayIcon = new TrayIcon(_hwnd, (int)_monitor.MemoryPercent, ToggleRail, () => OpenMenu(fromTray: true));
+        _trayIcon = new TrayIcon(_hwnd, (int)_monitor.MemoryPercent, SettingsWindow.CleanModeLabel(_settings.CleanMode),
+            ToggleRail, () => OpenMenu(fromTray: true));
     }
 
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
+        if (_changingCleanAccess) e.Cancel = true;
         if (e.Cancel) return;
         CloseMenu();
         _trayIcon?.Dispose();
@@ -207,7 +215,7 @@ public partial class MainWindow : Window
         }));
     }
 
-    private Popup BuildMenu(out Button pause)
+    private Popup BuildMenu(out Button pause, out Button revoke)
     {
         var items = new StackPanel { MinWidth = 128 };
         KeyboardNavigation.SetTabNavigation(items, KeyboardNavigationMode.Cycle);
@@ -263,6 +271,7 @@ public partial class MainWindow : Window
             if (_menuMonitor is { } area) OpenSettings(area, _beforeMenu);
         });
         pause = AddItem("暂停剪贴板提示", () => SetClipboardEnabled(!_settings.ClipboardEnabled));
+        revoke = AddItem("撤销管理员授权", RevokeCleanAccess);
         AddItem("释放自身内存", TrimSelf);
         AddItem("退出 FLICK", Close).Foreground = Freeze(new SolidColorBrush(Color.FromRgb(0x77, 0x30, 0x12)));
         return menu;
@@ -276,6 +285,8 @@ public partial class MainWindow : Window
         _menuMonitor = NativeMethods.MonitorAt(fromTray && NativeMethods.TryGetCursor(out var cursor) ? cursor : RailCenter());
         _menuFromTray = fromTray;
         _pauseMenuItem.Content = _settings.ClipboardEnabled ? "暂停剪贴板提示" : "继续剪贴板提示";
+        _revokeMenuItem.Visibility = ElevatedClean.HasOwnedTask() ? Visibility.Visible : Visibility.Collapsed;
+        _revokeMenuItem.IsEnabled = !_changingCleanAccess && !_busy;
         _menu.IsOpen = true;
     }
 
@@ -297,11 +308,70 @@ public partial class MainWindow : Window
             return;
         }
 
-        var window = new SettingsWindow(_settings, SetClipboardEnabled, Close, monitor, previousWindow);
+        var window = new SettingsWindow(_settings, SetClipboardEnabled, SelectCleanMode, Close, monitor, previousWindow);
         _settingsWindow = window;
         window.Closed += (_, _) => _settingsWindow = null;
+        SyncSettingsCleanMode();
         window.Open();
     }
+
+    private async Task SelectCleanMode(string mode)
+    {
+        if (_changingCleanAccess) return;
+        if (mode == MemoryCleaner.Gentle)
+        {
+            SaveCleanMode(mode);
+            SyncSettingsCleanMode();
+            return;
+        }
+
+        _changingCleanAccess = true;
+        _settingsWindow?.SyncCleanMode("正在准备管理员权限…", busy: true);
+        try
+        {
+            var result = await Task.Run(ElevatedClean.PrepareTask);
+            if (result == ElevatedClean.MaintenanceResult.Success) SaveCleanMode(mode);
+            else
+            {
+                var reason = result == ElevatedClean.MaintenanceResult.Cancelled
+                    ? "未获得管理员授权" : "无法准备管理员权限";
+                _cleanModeNotice = $"{reason}，已保持{SettingsWindow.CleanModeLabel(_settings.CleanMode)}模式";
+            }
+        }
+        finally
+        {
+            _changingCleanAccess = false;
+            SyncSettingsCleanMode();
+        }
+    }
+
+    private async void RevokeCleanAccess()
+    {
+        if (_changingCleanAccess || _busy) return;
+        _changingCleanAccess = true;
+        SyncSettingsCleanMode();
+        try
+        {
+            if (await Task.Run(ElevatedClean.RemoveTask)) SaveCleanMode(MemoryCleaner.Gentle);
+        }
+        finally
+        {
+            _changingCleanAccess = false;
+            SyncSettingsCleanMode();
+        }
+    }
+
+    private void SaveCleanMode(string mode)
+    {
+        _cleanModeNotice = null;
+        if (_settings.CleanMode == mode) return;
+        _settings.CleanMode = mode;
+        _settings.Save();
+        UpdateTrayTooltip();
+    }
+
+    private void SyncSettingsCleanMode() =>
+        _settingsWindow?.SyncCleanMode(_cleanModeNotice, failed: _cleanModeNotice is not null, busy: _changingCleanAccess);
 
     // ---------------------------------------------------------------- 拖动
     private void OnPointerDown(object sender, MouseButtonEventArgs e)
@@ -677,10 +747,13 @@ public partial class MainWindow : Window
     {
         _monitor.Sample();
         if (!_busy) Render();
-        _trayIcon?.UpdateTooltip((int)_monitor.MemoryPercent);
+        UpdateTrayTooltip();
         UpdateFullscreenVisibility();
         if (++_tickCount % 15 == 0) TrimIfHeavy();
     }
+
+    private void UpdateTrayTooltip() =>
+        _trayIcon?.UpdateTooltip((int)_monitor.MemoryPercent, SettingsWindow.CleanModeLabel(_settings.CleanMode));
 
     private void ToggleRail()
     {
@@ -721,7 +794,7 @@ public partial class MainWindow : Window
 
     private async void RunCleanup()
     {
-        if (_busy) return;
+        if (_busy || _changingCleanAccess) return;
         _busy = true;
 
         FlickButton.Background = SoftHoverBrush;

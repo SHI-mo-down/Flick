@@ -30,12 +30,14 @@ internal sealed class TrayIcon : IDisposable
     private bool _added;
     private bool _version4;
     private int _memoryPercent;
+    private string _cleanModeLabel;
 
-    public TrayIcon(IntPtr window, int memoryPercent, Action toggleRail, Action openMenu)
+    public TrayIcon(IntPtr window, int memoryPercent, string cleanModeLabel, Action toggleRail, Action openMenu)
     {
         _toggleRail = toggleRail;
         _openMenu = openMenu;
         _memoryPercent = memoryPercent;
+        _cleanModeLabel = cleanModeLabel;
         _data = new NotifyIconData
         {
             Size = (uint)Marshal.SizeOf<NotifyIconData>(),
@@ -43,18 +45,19 @@ internal sealed class TrayIcon : IDisposable
             Id = 1,
             Message = CallbackMessage,
             Icon = DrawIcon(),
-            Tip = Tooltip(memoryPercent),
+            Tip = Tooltip(memoryPercent, cleanModeLabel),
             Info = "",
             InfoTitle = "",
         };
         Add();
     }
 
-    public void UpdateTooltip(int memoryPercent)
+    public void UpdateTooltip(int memoryPercent, string cleanModeLabel)
     {
-        if (_data.Icon == IntPtr.Zero || (_added && _memoryPercent == memoryPercent)) return;
-        _data.Tip = Tooltip(memoryPercent);
+        if (_data.Icon == IntPtr.Zero || (_added && _memoryPercent == memoryPercent && _cleanModeLabel == cleanModeLabel)) return;
+        _data.Tip = Tooltip(memoryPercent, cleanModeLabel);
         _memoryPercent = memoryPercent;
+        _cleanModeLabel = cleanModeLabel;
         if (!_added)
         {
             Add();
@@ -102,7 +105,7 @@ internal sealed class TrayIcon : IDisposable
         _version4 = _added && Shell_NotifyIcon(NimSetVersion, ref _data);
     }
 
-    private static string Tooltip(int memoryPercent) => $"FLICK · 内存 {memoryPercent}%";
+    private static string Tooltip(int memoryPercent, string cleanModeLabel) => $"FLICK · 内存 {memoryPercent}% · {cleanModeLabel}";
 
     private static IntPtr DrawIcon()
     {

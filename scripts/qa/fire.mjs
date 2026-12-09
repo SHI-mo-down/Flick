@@ -393,6 +393,38 @@ const TASKS = {
     build: 'src/Flick.App',
     artifact: 'src/Flick.App/bin/Release/net10.0-windows/Flick.exe',
   },
+
+  // ---------------------------------------------------------------- v2.0：档位即准备（删授权按钮）
+  'mode-auto': {
+    kind: 'code',
+    project: 'src/Flick.App',
+    files: [
+      'src/Flick.App/SettingsWindow.xaml',
+      'src/Flick.App/MainWindow.xaml.cs',
+      'design/refine/settings.html',
+      'docs/21-档位即准备.md',
+    ],
+    contains: [
+      ['src/Flick.App/SettingsWindow.xaml', 'CleanModeSelector', '分档选择器不见了'],
+      ['src/Flick.App/MainWindow.xaml.cs', '撤销管理员授权', '菜单里没有撤销授权的入口'],
+      ['src/Flick.App/MainWindow.xaml.cs', 'ApplyDockCorners', '贴边直角逻辑被删了'],
+      ['src/Flick.App/MainWindow.xaml.cs', 'CellCount = 6', '格子数不是 6'],
+    ],
+    notContains: [
+      ['src/Flick.App/SettingsWindow.xaml', '启用彻底清理', '授权按钮还在'],
+      ['src/Flick.App/SettingsWindow.xaml', '已启用 · ', '授权按钮还在'],
+      ['src/Flick.App/SettingsWindow.xaml', 'ComboBox', '又用回系统下拉框了'],
+      ['src/Flick.App/MainWindow.xaml.cs', '_hotZone.Present(', '热区浮层又回来了'],
+    ],
+    lightColor: 'src/Flick.App/MainWindow.xaml.cs',
+    maxWidth: 54,
+    render: {
+      html: 'design/refine/settings.html', shot: 'assets/shots/settings-mode.png',
+      w: 900, h: 700, dsf: 2, label: '档位即准备参考稿',
+    },
+    build: 'src/Flick.App',
+    artifact: 'src/Flick.App/bin/Release/net10.0-windows/Flick.exe',
+  },
 };
 
 // ------------------------------------------------------------------ 基础工具
