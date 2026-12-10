@@ -1044,6 +1044,12 @@ public partial class MainWindow : Window
         FlickButton.Background = SoftHoverBrush;
         FlickText.Text = "清理中…";
 
+        // 彻底档最慢一次实测 62 秒，靠秒数让人知道还在动
+        var started = DateTime.UtcNow;
+        var ticker = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background,
+            (_, _) => FlickText.Text = $"清理中 {(DateTime.UtcNow - started).TotalSeconds:0}s", Dispatcher);
+        ticker.Start();
+
         var app = Application.Current;
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         var mode = _settings.CleanMode;
@@ -1058,6 +1064,7 @@ public partial class MainWindow : Window
             if (_closed) return;
             if (result is null)
             {
+                ticker.Stop();
                 fellBack = true;
                 FlickText.Text = "提权清理\n未响应";
                 FlickButton.ToolTip = fallbackNotice;
@@ -1065,6 +1072,7 @@ public partial class MainWindow : Window
             }
 
             // 清理已结束，剩下的 1.2 秒是等脏页写回
+            ticker.Stop();
             FlickText.Text = "写回中…";
             await Task.Delay(1200);
             if (_closed) return;
