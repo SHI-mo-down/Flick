@@ -19,7 +19,15 @@ internal static class ElevatedClean
     private const int ErrorCancelled = 1223;
     private const int TaskUpdateWithoutPrincipalAce = 0x04 | 0x10;
     private const int TaskLogonInteractiveToken = 3;
-    private static readonly TimeSpan RunTimeout = TimeSpan.FromSeconds(5);
+    // 父进程等待上限。彻底档实测 11 秒（备用页少）到 58 秒（备用页多）都有，
+    // 因为 MemoryPurgeStandbyList 是同步的、耗时随备用列表规模变化。
+    // 原来 5 秒会提前判超时，任务其实还在跑。
+    private static readonly TimeSpan RunTimeout = TimeSpan.FromSeconds(90);
+
+    // 请求有效期只要覆盖"任务被调度起来"这一段，不覆盖清理本身。
+    // 关键：已部署的 worker 二进制可能是旧版，它按 5 秒校验请求；
+    // 这里保持 5 秒才能向后兼容，清理耗时靠上面的 RunTimeout 兜住。
+    private static readonly TimeSpan RequestTtl = TimeSpan.FromSeconds(5);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private static string WorkerDirectory => Path.Combine(
@@ -123,7 +131,7 @@ internal static class ElevatedClean
     {
         if (mode is not (MemoryCleaner.Standard or MemoryCleaner.Thorough)) return null;
         var path = RequestPath;
-        var expires = DateTimeOffset.UtcNow + RunTimeout;
+        var expires = DateTimeOffset.UtcNow + RequestTtl;
         using var timeout = new CancellationTokenSource(RunTimeout);
         try
         {
@@ -210,7 +218,7 @@ internal static class ElevatedClean
             var now = DateTimeOffset.UtcNow;
             if (request is null || request.Id == Guid.Empty || request.ParentPid <= 0
                 || request.Mode is not (MemoryCleaner.Standard or MemoryCleaner.Thorough)
-                || request.Expires <= now || request.Expires > now + RunTimeout
+                || request.Expires <= now || request.Expires > now + RequestTtl + TimeSpan.FromSeconds(10)
                 || ReadJson<Reply>(ResultPath)?.Id == request.Id)
                 return 2;
 

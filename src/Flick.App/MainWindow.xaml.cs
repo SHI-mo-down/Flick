@@ -988,7 +988,8 @@ public partial class MainWindow : Window
     private void OnTick(object? sender, EventArgs e)
     {
         _monitor.Sample();
-        if (!_busy) Render();
+        // 清理期间也继续刷新仪表，否则等 60 秒看起来像卡死
+        Render();
         UpdateTrayTooltip();
         UpdateFullscreenVisibility();
         if (++_tickCount % 15 == 0) TrimIfHeavy();
@@ -1041,7 +1042,7 @@ public partial class MainWindow : Window
         ResetIdleTimer();
 
         FlickButton.Background = SoftHoverBrush;
-        FlickText.Text = "写回中…";
+        FlickText.Text = "清理中…";
 
         var app = Application.Current;
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -1063,7 +1064,8 @@ public partial class MainWindow : Window
                 result = await Task.Run(() => MemoryCleaner.RunGentle(foreground));
             }
 
-            // 留出脏页写回时间，再按清理开始时的可用内存报数。
+            // 清理已结束，剩下的 1.2 秒是等脏页写回
+            FlickText.Text = "写回中…";
             await Task.Delay(1200);
             if (_closed) return;
             _monitor.Sample();
