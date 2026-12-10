@@ -1,0 +1,10 @@
+{
+  "task_id": "idle-motion",
+  "fired_at": "2026-12-10T14:19:47.495Z",
+  "checks": 15,
+  "probes": [],
+  "kind": "code",
+  "build": "src/Flick.App",
+  "artifact": "src/Flick.App/bin/Release/net10.0-windows/Flick.exe",
+  "script": "scripts/qa/fire.mjs"
+}

@@ -1,7 +1,9 @@
 // 维护竖轨仪表、剪贴板、清理以及拖动停靠和设置入口。
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -29,15 +31,17 @@ public partial class MainWindow : Window
     private const int CellCount = 6;
     private const double CellHeight = 9;
     private const double CellGap = 3;
-    private const int IdleSlideDuration = 230;
+    private const int IdleSlideDuration = 260;
+    private const int IdleFadeDuration = 140;
+    private const double IdleEaseRamp = 0.12;
 
     private const double ShadowPad = 10;
     private const double VerticalGap = 12;
     private const double DragThreshold = 6;
     private const long TrimThresholdBytes = 64L * 1024 * 1024;
 
-    private static readonly Brush SunkenBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0xF1, 0xDA)));
-    private static readonly Brush IdleSunkenBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xE8, 0xDF, 0xD1)));
+    private static readonly Color SunkenBrushColor = Color.FromRgb(0xFF, 0xF1, 0xDA);
+    private static readonly Color IdleSunkenColor = Color.FromRgb(0xE8, 0xDF, 0xD1);
     private static readonly Brush LitBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xC8, 0x6A, 0x43)));
     private static readonly Brush SoftBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xEE, 0xD9, 0xBF)));
     private static readonly Brush SoftHoverBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xE5, 0xC8, 0xAA)));
@@ -52,6 +56,10 @@ public partial class MainWindow : Window
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly TranslateTransform _snapProgress = new();
     private readonly RectangleGeometry _idleClip = new();
+    private readonly SolidColorBrush _sunkenBrush = new(SunkenBrushColor);
+    private readonly (FrameworkElement Section, double Height)[] _idleSections;
+    private readonly StringBuilder? _motionFrames = Environment.GetEnvironmentVariable("FLICK_MOTION_LOG") == "1"
+        ? new StringBuilder() : null;
     private readonly bool _previewArmed = Environment.GetEnvironmentVariable("FLICK_ARMED") == "1";
     private readonly Popup _menu;
     private readonly Button _pauseMenuItem;
@@ -67,8 +75,12 @@ public partial class MainWindow : Window
     private bool _captured;
     private bool _armedVisual;
     private bool _isIdle;
-    private bool _changingIdleLayout;
     private int? _idleClipEdge;
+    private double _idlePhase;
+    private (double ExpandedX, double HiddenX, double CenterY)? _idleSnap;
+    private Point? _idleResizeAnchor;
+    private long _motionStarted;
+    private TimeSpan? _lastIdleFrame;
     private double _expandedCardHeight;
     private int _tickCount;
     // 帧探针：只在设置 FLICK_FRAME_LOG 环境变量时启用，用于量化拖动掉帧
@@ -104,6 +116,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+
+        _idleSections = new[] { ClipboardSection, CpuLabelSection, MemLabelSection, FlickSection }
+            .Select(section => ((FrameworkElement)section, section.Height)).ToArray();
 
         if (ElevatedClean.RestoreGentleIfTaskUnavailable(_settings))
             _cleanModeNotice = "未找到可用的管理员清理任务，已恢复温和模式";
@@ -142,7 +157,6 @@ public partial class MainWindow : Window
         Card.PreviewMouseRightButtonUp += (_, e) =>
         {
             e.Handled = true;
-            if (!_isIdle && ClipboardSection.Visibility == Visibility.Collapsed) Reposition();
             OpenMenu(fromTray: false);
         };
 
@@ -153,7 +167,7 @@ public partial class MainWindow : Window
             ScheduleSelfTrim();
             ResetIdleTimer();
         };
-        SizeChanged += (_, _) => { if (!_changingIdleLayout && !_snapping && _press == Press.None) QueueGeometry(); };
+        SizeChanged += (_, _) => { if (_idleResizeAnchor is null && !_snapping && _press == Press.None) QueueGeometry(); };
         DpiChanged += (_, _) => { if ((!_snapping || _idleClipEdge.HasValue) && _press == Press.None) QueueGeometry(); };
     }
 
@@ -201,9 +215,9 @@ public partial class MainWindow : Window
         ApplyDockCorners(docked: true);
         if (!IsLoaded || _closed || NativeMethods.FindMonitor(_settings.DockScreenKey) is not { } monitor) return;
         StopSnap();
-        SetIdleLayout(_isIdle);
         _idleClipEdge = _isIdle ? GetScreenEdge(monitor) : null;
-        MoveRail(DockPoint(monitor, _idleClipEdge));
+        var dock = DockPoint(monitor, _idleClipEdge);
+        MoveIdleRail(_isIdle ? 1 : 0, new Point(dock.X, DockCenterY(monitor)));
     }
 
     private Point DockPoint(NativeMethods.MonitorArea monitor, int? idleEdge = null)
@@ -215,15 +229,19 @@ public partial class MainWindow : Window
         var x = _settings.DockSide == "left"
             ? work.Left + gap - ShadowPad * scale
             : work.Right - gap - (Width - ShadowPad) * scale;
-        var (first, last) = DockRange(monitor, scale);
-        var centerY = first + (last - first) * _settings.DockVertical;
         if (idleEdge is int edge)
         {
             scale = WindowScale();
             // 阴影留白左右等宽，窗口中线也是 52 DIP 卡片的中线。
             x = edge - Width * scale / 2;
         }
-        return new Point(x, centerY - ActualHeight * scale / 2);
+        return new Point(x, DockCenterY(monitor) - ActualHeight * scale / 2);
+    }
+
+    private double DockCenterY(NativeMethods.MonitorArea monitor)
+    {
+        var (first, last) = DockRange(monitor, monitor.Scale);
+        return first + (last - first) * _settings.DockVertical;
     }
 
     private int GetScreenEdge(NativeMethods.MonitorArea monitor)
@@ -233,7 +251,7 @@ public partial class MainWindow : Window
         return _settings.DockSide == "left" ? screen.Left : screen.Right;
     }
 
-    private void MoveRail(Point position)
+    private void MoveRail(Point position, bool moveWindow = true)
     {
         if (_idleClipEdge is int edge)
         {
@@ -248,7 +266,7 @@ public partial class MainWindow : Window
         }
         else if (Rail.Clip is not null) Rail.Clip = null;
 
-        NativeMethods.MoveWindow(_hwnd, position);
+        if (moveWindow) NativeMethods.MoveWindow(_hwnd, position);
     }
 
     /// <summary>
@@ -456,9 +474,9 @@ public partial class MainWindow : Window
     // ---------------------------------------------------------------- 拖动
     private void OnPointerDown(object sender, MouseButtonEventArgs e)
     {
-        if (!_isIdle && ClipboardSection.Visibility == Visibility.Collapsed) Reposition();
         if (_press != Press.None || !NativeMethods.TryGetCursor(out _pointerDown)
             || !NativeMethods.GetWindowRect(_hwnd, out var bounds)) return;
+        SetIdle(false);
 
         var button = FlickButton.IsMouseOver;
         e.Handled = true;
@@ -468,8 +486,11 @@ public partial class MainWindow : Window
         // 抓不住也不能放弃，否则用户第一次拖会毫无反应，以为程序坏了。
         _captured = Card.CaptureMouse() || Mouse.Capture(Card, CaptureMode.Element);
 
-        StopSnap();
-        ApplyDockCorners(docked: false);
+        if (_idleSnap is null)
+        {
+            StopSnap();
+            ApplyDockCorners(docked: false);
+        }
         if (!button && Environment.GetEnvironmentVariable("FLICK_FRAME_LOG") == "1")
         {
             _frameGaps.Clear();
@@ -530,6 +551,11 @@ public partial class MainWindow : Window
         }
         if (_press == Press.None || (_press == Press.Rail && !moved)) return null;
 
+        if (_press == Press.Rail)
+        {
+            if (_idleSnap is not null) Reposition();
+            ApplyDockCorners(docked: false);
+        }
         _press = Press.Dragging;
         if (NativeMethods.GetWindowRect(_hwnd, out var bounds))
         {
@@ -590,7 +616,7 @@ public partial class MainWindow : Window
             var inButton = new Rect(FlickButton.RenderSize).Contains(FlickButton.PointFromScreen(pointer));
             if (inButton) RunCleanup();
         }
-        Reposition();
+        if (_idleSnap is null) Reposition();
     }
 
     private void CancelPress()
@@ -599,7 +625,7 @@ public partial class MainWindow : Window
         var press = _press;
         ClearPress();
         if (press == Press.Button) SetButtonPressed(false);
-        Reposition();
+        if (_idleSnap is null) Reposition();
     }
 
     private void ClearPress()
@@ -688,24 +714,51 @@ public partial class MainWindow : Window
 
     private void SnapTo(Point target, int duration = 180)
     {
-        if (Motion.Duration(duration) == 0 || !NativeMethods.GetWindowRect(_hwnd, out var bounds))
+        if (_idleSnap is not null)
         {
-            MoveRail(target);
-            return;
+            var end = _isIdle ? 1.0 : 0.0;
+            if (!IsVisible || Motion.Duration(duration) == 0 || _idlePhase == end)
+            {
+                RenderIdleSnap(end);
+                StopSnap();
+                return;
+            }
+
+            var remaining = TimeSpan.FromMilliseconds(duration * Math.Abs(end - _idlePhase));
+            _snapProgress.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(_idlePhase, end, remaining));
+        }
+        else
+        {
+            if (Motion.Duration(duration) == 0 || !NativeMethods.GetWindowRect(_hwnd, out var bounds))
+            {
+                MoveRail(target);
+                return;
+            }
+
+            _snapFrom = new Point(bounds.Left, bounds.Top);
+            _snapTarget = target;
+            _snapProgress.X = 0;
+            Motion.To(_snapProgress, TranslateTransform.XProperty, 1, duration);
         }
 
-        _snapFrom = new Point(bounds.Left, bounds.Top);
-        _snapTarget = target;
-        _snapProgress.X = 0;
         _snapping = true;
         CompositionTarget.Rendering += RenderSnap;
-        // 以同一个 WPF 动画时钟提交 X/Y，避免混合 DPI 时分别写坐标触发两次重算。
-        Motion.To(_snapProgress, TranslateTransform.XProperty, 1, duration);
     }
 
     private void RenderSnap(object? sender, EventArgs e)
     {
         var progress = _snapProgress.X;
+        if (_idleSnap is not null)
+        {
+            var frame = ((RenderingEventArgs)e).RenderingTime;
+            if (_lastIdleFrame == frame) return;
+            _lastIdleFrame = frame;
+            RenderIdleSnap(progress);
+            if (progress == (_isIdle ? 1 : 0)) StopSnap();
+            return;
+        }
+
         MoveRail(_snapFrom + (_snapTarget - _snapFrom) * progress);
         if (progress >= 1)
         {
@@ -716,6 +769,11 @@ public partial class MainWindow : Window
 
     private void StopSnap()
     {
+        if (_idleSnap is not null)
+        {
+            _idleSnap = null;
+            WriteMotionLog();
+        }
         if (!_snapping) return;
         _snapping = false;
         CompositionTarget.Rendering -= RenderSnap;
@@ -794,7 +852,7 @@ public partial class MainWindow : Window
             {
                 Height = CellHeight,
                 CornerRadius = new CornerRadius(2),
-                Background = SunkenBrush,
+                Background = _sunkenBrush,
                 Margin = new Thickness(0, 0, 0, i == CellCount - 1 ? 0 : CellGap)
             };
             cells[i] = cell;
@@ -804,9 +862,8 @@ public partial class MainWindow : Window
 
     private void Render()
     {
-        var empty = ClipboardSection.Visibility == Visibility.Collapsed ? IdleSunkenBrush : SunkenBrush;
-        Paint(_cpuCells, _monitor.CpuPercent, empty);
-        Paint(_memCells, _monitor.MemoryPercent, empty);
+        Paint(_cpuCells, _monitor.CpuPercent, _sunkenBrush);
+        Paint(_memCells, _monitor.MemoryPercent, _sunkenBrush);
     }
 
     private static void Paint(Border[] cells, double percent, Brush empty)
@@ -849,30 +906,83 @@ public partial class MainWindow : Window
         _isIdle = idle;
         StopSnap();
 
-        if (idle)
-        {
-            SetIdleLayout(true);
-            _idleClipEdge = GetScreenEdge(monitor);
-        }
-
-        var target = DockPoint(monitor, idle ? _idleClipEdge : null);
-        SnapTo(target, IdleSlideDuration);
-        if (!_snapping) Reposition();
+        _idleClipEdge = GetScreenEdge(monitor);
+        var expanded = DockPoint(monitor);
+        var hidden = DockPoint(monitor, _idleClipEdge);
+        _idleSnap = (expanded.X, hidden.X, DockCenterY(monitor));
+        _lastIdleFrame = null;
+        _motionStarted = Stopwatch.GetTimestamp();
+        SampleIdleMotion(0, expanded.X);
+        SnapTo(idle ? hidden : expanded, IdleSlideDuration);
     }
 
-    private void SetIdleLayout(bool idle)
+    // 短加速和减速之间保持匀速，给 60 Hz 下的单帧步长留出余量。
+    private static double IdleEase(double phase)
     {
-        var visibility = idle ? Visibility.Collapsed : Visibility.Visible;
-        if (ClipboardSection.Visibility == visibility) return;
+        if (phase > 1 - IdleEaseRamp) return 1 - IdleEase(1 - phase);
+        var eased = phase < IdleEaseRamp ? phase * phase / (2 * IdleEaseRamp) : phase - IdleEaseRamp / 2;
+        return eased / (1 - IdleEaseRamp);
+    }
 
-        _changingIdleLayout = true;
-        ClipboardSection.Visibility = visibility;
-        CpuLabelSection.Visibility = visibility;
-        MemLabelSection.Visibility = visibility;
-        FlickSection.Visibility = visibility;
-        UpdateLayout();
-        _changingIdleLayout = false;
-        Render();
+    private void RenderIdleSnap(double phase)
+    {
+        if (_idleSnap is not { } dock) return;
+        var x = dock.ExpandedX + (dock.HiddenX - dock.ExpandedX) * IdleEase(phase);
+        if (phase == 0 && !_isIdle) _idleClipEdge = null;
+        MoveIdleRail(phase, new Point(x, dock.CenterY));
+        if (_motionFrames is not null)
+            SampleIdleMotion(Stopwatch.GetElapsedTime(_motionStarted).TotalMilliseconds, dock.ExpandedX);
+    }
+
+    private void MoveIdleRail(double phase, Point anchor)
+    {
+        if (_idlePhase != phase)
+        {
+            _idlePhase = phase;
+            _idleResizeAnchor = anchor;
+            var amount = IdleEase(phase);
+            var faded = IdleEase(Math.Min(1, phase * IdleSlideDuration / IdleFadeDuration));
+            var visibility = phase == 1 ? Visibility.Collapsed : Visibility.Visible;
+            foreach (var (section, height) in _idleSections)
+            {
+                section.Height = height * (1 - amount);
+                section.Opacity = 1 - faded;
+                section.IsHitTestVisible = faded < 1;
+                section.Visibility = visibility;
+            }
+            MeterGap.Height = 5 - amount;
+            _sunkenBrush.Color = SunkenBrushColor + (IdleSunkenColor - SunkenBrushColor) * (float)faded;
+            // 让 SizeToContent 在提交这一帧的横坐标前测量新高度。
+            UpdateLayout();
+            _idleResizeAnchor = null;
+        }
+
+        var hasBounds = NativeMethods.GetWindowRect(_hwnd, out var bounds);
+        var heightPx = hasBounds ? bounds.Height : ActualHeight * WindowScale();
+        var position = new Point(Math.Round(anchor.X), Math.Round(anchor.Y - heightPx / 2));
+        MoveRail(position, !hasBounds || position.X != bounds.Left || position.Y != bounds.Top);
+    }
+
+    private void SampleIdleMotion(double elapsed, double expandedX)
+    {
+        if (_motionFrames is null || !NativeMethods.GetWindowRect(_hwnd, out var bounds)) return;
+        var scale = WindowScale();
+        // 记录实际原生尺寸，扣除卡片上下的透明留白。
+        var height = bounds.Height / scale - Rail.Margin.Top - Rail.Margin.Bottom;
+        var offset = (bounds.Left - Math.Round(expandedX)) / scale;
+        _motionFrames.AppendLine(FormattableString.Invariant($"{elapsed:0.###},{height:0.###},{offset:0.###}"));
+    }
+
+    private void WriteMotionLog()
+    {
+        if (_motionFrames is null || _motionFrames.Length == 0) return;
+        try
+        {
+            File.AppendAllText(Path.Combine(Path.GetTempPath(), "flick-motion.log"), _motionFrames.AppendLine().ToString());
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        _motionFrames.Clear();
     }
 
     private void OnTick(object? sender, EventArgs e)
@@ -1007,14 +1117,14 @@ public partial class MainWindow : Window
             RefreshClipboard();
             handled = true;
         }
-        else if (msg == WM_WINDOWPOSCHANGING && _changingIdleLayout)
+        else if (msg == WM_WINDOWPOSCHANGING && _idleResizeAnchor is { } anchor)
         {
             // 在 WPF 提交新高度的同一次窗口操作中修正顶边，避免中间一帧偏离中心。
             var position = Marshal.PtrToStructure<WindowPosition>(lParam);
-            if ((position.Flags & SWP_NOSIZE) == 0 && NativeMethods.GetWindowRect(hwnd, out var bounds))
+            if ((position.Flags & SWP_NOSIZE) == 0)
             {
-                position.X = bounds.Left;
-                position.Y = bounds.Top + (int)Math.Round((bounds.Height - position.Height) / 2.0);
+                position.X = (int)Math.Round(anchor.X);
+                position.Y = (int)Math.Round(anchor.Y - position.Height / 2.0);
                 position.Flags &= ~SWP_NOMOVE;
                 Marshal.StructureToPtr(position, lParam, false);
             }

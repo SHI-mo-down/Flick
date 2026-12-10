@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FLICK · 闲置过渡</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+      color: #302119;
+      background: #f4e8d7;
+      --line: #d4b99d;
+      --muted: #705542;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 960px; margin: auto; padding: 34px 30px; }
+    h1 { margin: 0 0 8px; font-size: 30px; font-weight: 650; }
+    p { margin: 0; font-size: 14px; line-height: 1.6; }
+    header p, .legend, figcaption { color: var(--muted); }
+    .frames { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 25px; }
+    figure { margin: 0; min-width: 0; background: #fff5e6; border: 1px solid var(--line); }
+    figure + figure { border-left: 0; }
+    figure:first-child { border-radius: 8px 0 0 8px; overflow: hidden; }
+    figure:last-child { border-radius: 0 8px 8px 0; overflow: hidden; }
+    h2 {
+      margin: 0;
+      padding: 9px 13px;
+      font-size: 14px;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+    }
+    .stage { display: grid; grid-template-columns: minmax(0, 1fr) 34px; height: 291px; }
+    .screen {
+      position: relative;
+      display: grid;
+      align-items: center;
+      justify-items: end;
+      overflow: hidden;
+      background: #382820;
+    }
+    .screen::before, .stage::after { content: ""; }
+    .screen::before {
+      position: absolute;
+      inset: 50% 0 auto;
+      border-top: 1px dashed #a48268;
+    }
+    .stage::after {
+      border-left: 1px solid #b09075;
+      background: repeating-linear-gradient(135deg, #e8d9c8 0 5px, #d6c0ab 5px 6px);
+    }
+    .rail {
+      position: relative;
+      transform: translateX(var(--offset));
+      width: 52px;
+      padding: 4px;
+      background: #faf0e0;
+      border-radius: 9px 0 0 9px;
+      box-shadow: 0 0 0 2px #51342217, 0 0 0 3px #5134220b;
+      color: #543c2d;
+      text-align: center;
+      font: 600 9px/12px "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+    .capsule-slot, .label, .button-slot { overflow: hidden; opacity: var(--opacity); }
+    .capsule-slot { height: calc(25px * var(--open)); }
+    .capsule, .button { display: grid; place-items: center; border-radius: 7px; }
+    .capsule { height: 20px; border: 1px solid #d4b99d; background: #fff5e6; }
+    .group { padding: 3px; border-radius: 6px; background: rgb(205 179 155 / var(--opacity)); }
+    .cells { display: grid; gap: 3px; }
+    .cell { height: 9px; border-radius: 2px; background: var(--empty); }
+    .cpu .cell:nth-child(n+5), .memory .cell:nth-child(n+2) { background: #c86a43; }
+    .label { height: calc(15px * var(--open)); }
+    .label span { display: block; margin-top: 3px; }
+    .group-gap { height: calc(4px + var(--open) * 1px); }
+    .button-slot { height: calc(33px * var(--open)); }
+    .button { height: 28px; margin-top: 5px; background: #eed9bf; }
+    figcaption { padding: 10px 13px 12px; font-size: 12px; font-variant-numeric: tabular-nums; }
+    dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 7px; margin: 0; }
+    dd { margin: 0; color: #302119; }
+    .legend { margin-top: 13px; font-size: 12px; }
+
+    @media (max-width: 650px) {
+      main { padding: 22px 14px; }
+      .frames { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      figure:first-child, figure:last-child, figure { border-radius: 7px; overflow: hidden; }
+      figure + figure { border-left: 1px solid var(--line); }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>FLICK 闲置过渡</h1>
+      <p>高度与横移共用 260 ms 时间线。胶囊、标签、底板和按钮在前 140 ms 淡出，唤醒时沿原时间线回放。</p>
+    </header>
+    <section class="frames" aria-label="收起过程的四个时刻"></section>
+    <p class="legend">虚线标出固定的竖直中心。竖线右侧的斜纹区域位于屏幕外。</p>
+  </main>
+
+  <template id="frame">
+    <figure>
+      <h2></h2>
+      <div class="stage" aria-hidden="true">
+        <div class="screen">
+          <div class="rail">
+            <div class="capsule-slot"><div class="capsule">128 字符</div></div>
+            <div class="group cpu"><div class="cells"></div><div class="label"><span>CPU</span></div></div>
+            <div class="group-gap"></div>
+            <div class="group memory"><div class="cells"></div><div class="label"><span>内存</span></div></div>
+            <div class="button-slot"><div class="button">FLICK</div></div>
+          </div>
+        </div>
+      </div>
+      <figcaption><dl><dt>高度</dt><dd></dd><dt>横移</dt><dd></dd><dt>内容透明度</dt><dd></dd></dl></figcaption>
+    </figure>
+  </template>
+
+  <script>
+    const ramp = 0.12;
+    function ease(phase) {
+      if (phase > 1 - ramp) return 1 - ease(1 - phase);
+      return (phase < ramp ? phase * phase / (2 * ramp) : phase - ramp / 2) / (1 - ramp);
+    }
+    const percent = value => Math.round(value * 100) + '%';
+    const dip = value => +value.toFixed(1) + ' DIP';
+    const frames = document.querySelector('.frames');
+    const template = document.querySelector('#frame');
+    for (const ms of [0, 80, 160, 260]) {
+      const progress = ease(ms / 260);
+      const opacity = 1 - ease(Math.min(1, ms / 140));
+      const frame = template.content.cloneNode(true);
+      frame.querySelector('h2').textContent = ms + ' ms';
+      const [height, offset, fade] = frame.querySelectorAll('dd');
+      height.textContent = dip(251 - 89 * progress) + ' · ' + percent(progress);
+      offset.textContent = dip(26 * progress) + ' · ' + percent(progress);
+      fade.textContent = percent(opacity);
+
+      const rail = frame.querySelector('.rail');
+      rail.style.setProperty('--open', 1 - progress);
+      rail.style.setProperty('--offset', 26 * progress + 'px');
+      rail.style.setProperty('--opacity', opacity);
+      rail.style.setProperty('--empty', `color-mix(in srgb-linear, #fff1da ${percent(opacity)}, #e8dfd1)`);
+      for (const cells of rail.querySelectorAll('.cells')) {
+        for (let index = 0; index < 6; index++) {
+          const cell = document.createElement('span');
+          cell.className = 'cell';
+          cells.append(cell);
+        }
+      }
+      frames.append(frame);
+    }
+  </script>
+</body>
+</html>

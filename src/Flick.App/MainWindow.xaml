@@ -17,17 +17,11 @@
 
     <Window.Resources>
         <Color x:Key="RailPaper">#FAF0E0</Color>
-        <Style x:Key="MeterGroup" TargetType="Border">
+        <Style x:Key="MeterGroupBackdrop" TargetType="Border">
             <Setter Property="Background" Value="#CDB39B" />
             <Setter Property="CornerRadius" Value="6" />
-            <Setter Property="Padding" Value="3" />
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding Visibility, ElementName=ClipboardSection}" Value="Collapsed">
-                    <Setter Property="Background" Value="Transparent" />
-                    <Setter Property="BorderThickness" Value="0" />
-                    <Setter Property="CornerRadius" Value="0" />
-                </DataTrigger>
-            </Style.Triggers>
+            <Setter Property="Opacity" Value="{Binding Opacity, ElementName=ClipboardSection}" />
+            <Setter Property="IsHitTestVisible" Value="False" />
         </Style>
         <Style x:Key="PopupMenuButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent" />
@@ -96,8 +90,9 @@
                 </Grid>
 
                 <!-- CPU 分组 -->
-                <Border Style="{StaticResource MeterGroup}">
-                    <StackPanel>
+                <Grid>
+                    <Border Style="{StaticResource MeterGroupBackdrop}" />
+                    <StackPanel Margin="3">
                         <StackPanel x:Name="CpuMeter" />
                         <Grid x:Name="CpuLabelSection" Height="15" ClipToBounds="True">
                             <TextBlock Text="CPU"
@@ -110,13 +105,14 @@
                                        Margin="0,3,0,0" />
                         </Grid>
                     </StackPanel>
-                </Border>
+                </Grid>
 
-                <Border Height="5" />
+                <Border x:Name="MeterGap" Height="5" />
 
                 <!-- 内存分组 -->
-                <Border Style="{StaticResource MeterGroup}">
-                    <StackPanel>
+                <Grid>
+                    <Border Style="{StaticResource MeterGroupBackdrop}" />
+                    <StackPanel Margin="3">
                         <StackPanel x:Name="MemMeter" />
                         <Grid x:Name="MemLabelSection" Height="15" ClipToBounds="True">
                             <TextBlock Text="内存"
@@ -129,7 +125,7 @@
                                        Margin="0,3,0,0" />
                         </Grid>
                     </StackPanel>
-                </Border>
+                </Grid>
 
                 <!-- FLICK 按钮 -->
                 <Grid x:Name="FlickSection" Height="33" ClipToBounds="True">
