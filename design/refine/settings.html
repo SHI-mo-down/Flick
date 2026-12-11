@@ -106,11 +106,15 @@
     .preference[aria-checked="true"] .track { justify-content: flex-end; background: var(--track-on); }
     .preference[aria-checked="true"] .thumb { background: var(--ivory); }
     .segments {
-      display: grid; grid-template-columns: repeat(3, 1fr);
+      display: grid; grid-template-columns: repeat(4, 1fr);
       height: 40px; padding: 4px; margin-top: 8px;
     }
     .segments button:hover { border-color: var(--line); }
     .segments button[aria-checked="true"] { background: var(--segment); }
+    .mode-hints {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      margin: 4px 4px 0; text-align: center; white-space: nowrap;
+    }
     .mode-status { margin-top: 8px; }
     .mode-status.failed { color: var(--coral-error); }
     .settings-card .soft-action {
@@ -212,9 +216,16 @@
       </div>
       <p class="section-label">内存清理</p>
       <div class="well segments" role="radiogroup" aria-label="内存清理档位">
-        <button type="button" role="radio" aria-checked="true" data-mode="gentle">温和</button>
-        <button type="button" role="radio" aria-checked="false" data-mode="standard" tabindex="-1">标准</button>
-        <button type="button" role="radio" aria-checked="false" data-mode="thorough" tabindex="-1">彻底</button>
+        <button type="button" role="radio" aria-checked="true" aria-describedby="gentle-hint" data-mode="gentle">温和</button>
+        <button type="button" role="radio" aria-checked="false" aria-describedby="standard-hint" data-mode="standard" tabindex="-1">标准</button>
+        <button type="button" role="radio" aria-checked="false" aria-describedby="thorough-hint" data-mode="thorough" tabindex="-1">彻底</button>
+        <button type="button" role="radio" aria-checked="false" aria-describedby="extreme-hint" data-mode="extreme" tabindex="-1">极彻底</button>
+      </div>
+      <div class="hint mode-hints">
+        <span data-hint="gentle">&lt;1s 免提权</span>
+        <span data-hint="standard">1–3s 管理员</span>
+        <span data-hint="thorough">4–11s 管理员</span>
+        <span data-hint="extreme">约60s 管理员</span>
       </div>
       <p class="hint mode-status" aria-live="polite">只清理后台进程，无需管理员权限</p>
       <footer class="card-footer">
@@ -229,12 +240,17 @@
       failed: '无法准备管理员权限'
     };
     const template = document.querySelector('#settings');
-    document.querySelectorAll('.preview').forEach(preview => {
+    document.querySelectorAll('.preview').forEach((preview, index) => {
       preview.append(template.content.cloneNode(true));
       preview.querySelectorAll('[role="switch"]').forEach(toggle => {
         toggle.addEventListener('click', () => toggle.setAttribute('aria-checked', toggle.getAttribute('aria-checked') === 'false'));
       });
       const modes = [...preview.querySelectorAll('[data-mode]')];
+      modes.forEach(mode => {
+        const hintId = `${mode.dataset.mode}-hint-${index}`;
+        preview.querySelector(`[data-hint="${mode.dataset.mode}"]`).id = hintId;
+        mode.setAttribute('aria-describedby', hintId);
+      });
       const status = preview.querySelector('.mode-status');
       const failure = failures[preview.dataset.state];
       let selected = modes.find(mode => mode.dataset.mode === (preview.dataset.state === 'ready' ? 'thorough' : 'gentle'));
@@ -245,7 +261,7 @@
         });
         status.classList.toggle('failed', Boolean(warning));
         status.textContent = warning ? `${warning}，已保持${selected.textContent}模式`
-          : selected.dataset.mode === 'gentle' ? '只清理后台进程，无需管理员权限' : '清理时将直接以管理员身份运行';
+          : selected.dataset.mode === 'gentle' ? '只清理后台进程，无需管理员权限' : '点击管理员档位可检查清理权限';
       };
       const select = requested => {
         const warning = requested.dataset.mode === 'gentle' ? null : failure;

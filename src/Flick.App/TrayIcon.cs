@@ -30,15 +30,11 @@ internal sealed class TrayIcon : IDisposable
     private bool _added;
     private Icon? _iconOwner;
     private bool _version4;
-    private int _memoryPercent;
-    private string _cleanModeLabel;
 
     public TrayIcon(IntPtr window, int memoryPercent, string cleanModeLabel, Action toggleRail, Action openMenu)
     {
         _toggleRail = toggleRail;
         _openMenu = openMenu;
-        _memoryPercent = memoryPercent;
-        _cleanModeLabel = cleanModeLabel;
         _data = new NotifyIconData
         {
             Size = (uint)Marshal.SizeOf<NotifyIconData>(),
@@ -53,12 +49,11 @@ internal sealed class TrayIcon : IDisposable
         Add();
     }
 
-    public void UpdateTooltip(int memoryPercent, string cleanModeLabel)
+    public void UpdateTooltip(int memoryPercent, string cleanModeLabel, int? cleaningSeconds)
     {
-        if (_data.Icon == IntPtr.Zero || (_added && _memoryPercent == memoryPercent && _cleanModeLabel == cleanModeLabel)) return;
-        _data.Tip = Tooltip(memoryPercent, cleanModeLabel);
-        _memoryPercent = memoryPercent;
-        _cleanModeLabel = cleanModeLabel;
+        var tip = cleaningSeconds is int seconds ? $"FLICK · 清理中 {seconds}s" : Tooltip(memoryPercent, cleanModeLabel);
+        if (_data.Icon == IntPtr.Zero || (_added && _data.Tip == tip)) return;
+        _data.Tip = tip;
         if (!_added)
         {
             Add();

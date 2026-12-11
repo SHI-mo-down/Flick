@@ -4,8 +4,10 @@ using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
+using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text.Json;
+using System.Xml;
 
 namespace Flick.Services;
 
@@ -19,15 +21,11 @@ internal static class ElevatedClean
     private const int ErrorCancelled = 1223;
     private const int TaskUpdateWithoutPrincipalAce = 0x04 | 0x10;
     private const int TaskLogonInteractiveToken = 3;
-    // 父进程等待上限。彻底档实测 11 秒（备用页少）到 58 秒（备用页多）都有，
-    // 因为 MemoryPurgeStandbyList 是同步的、耗时随备用列表规模变化。
-    // 原来 5 秒会提前判超时，任务其实还在跑。
-    private static readonly TimeSpan RunTimeout = TimeSpan.FromSeconds(90);
-
-    // 请求有效期只要覆盖"任务被调度起来"这一段，不覆盖清理本身。
-    // 关键：已部署的 worker 二进制可能是旧版，它按 5 秒校验请求；
-    // 这里保持 5 秒才能向后兼容，清理耗时靠上面的 RunTimeout 兜住。
+    // 极彻底档的同步备用列表清理实测可超过 60 秒。
+    private static readonly TimeSpan WorkerRunLimit = TimeSpan.FromSeconds(90);
     private static readonly TimeSpan RequestTtl = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan RunTimeout = WorkerRunLimit + RequestTtl + TimeSpan.FromSeconds(5);
+    private static readonly string[] WorkerFiles = ["Flick.exe", "Flick.dll", "Flick.deps.json", "Flick.runtimeconfig.json"];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private static string WorkerDirectory => Path.Combine(
@@ -59,7 +57,7 @@ internal static class ElevatedClean
         {
             using var identity = WindowsIdentity.GetCurrent();
             var task = FindTask(ConnectScheduler());
-            if (task is null || !File.Exists(WorkerExe)) return false;
+            if (task is null) return false;
             dynamic definition = task.Definition;
             if (!task.Enabled || !IsOwner(definition, identity) || definition.Principal.RunLevel != 1
                 || definition.Triggers.Count != 0 || definition.Actions.Count != 1
@@ -68,16 +66,21 @@ internal static class ElevatedClean
             dynamic action = definition.Actions.Item(1);
             return SamePath(action.Path, WorkerExe)
                 && SamePath(action.WorkingDirectory, WorkerDirectory)
-                && action.Arguments == WorkerArguments(RequestPath);
+                && action.Arguments == WorkerArguments(RequestPath)
+                && WorkerFilesMatch(Path.GetDirectoryName(ExecutablePath())!, WorkerDirectory);
         }
         catch (Exception e) when (IsOperationalError(e)) { return false; }
     }
 
-    public static bool RestoreGentleIfTaskUnavailable(AppSettings settings)
+    private static bool WorkerFilesMatch(string source, string destination)
     {
-        if (settings.CleanMode == MemoryCleaner.Gentle || IsTaskInstalled()) return false;
-        settings.CleanMode = MemoryCleaner.Gentle;
-        settings.Save();
+        foreach (var name in WorkerFiles)
+        {
+            using var current = File.OpenRead(Path.Combine(source, name));
+            using var worker = File.OpenRead(Path.Combine(destination, name));
+            if (current.Length != worker.Length || !SHA256.HashData(current).AsSpan().SequenceEqual(SHA256.HashData(worker)))
+                return false;
+        }
         return true;
     }
 
@@ -127,21 +130,35 @@ internal static class ElevatedClean
         }
     }
 
+    /// <summary>最近一次提权清理失败的原因，供界面就地展示。</summary>
+    public static string? LastRunError { get; private set; }
+
     public static async Task<MemoryCleaner.Result?> RunTask(string mode, int foregroundPid)
     {
-        if (mode is not (MemoryCleaner.Standard or MemoryCleaner.Thorough)) return null;
-        var path = RequestPath;
-        var expires = DateTimeOffset.UtcNow + RequestTtl;
+        if (!MemoryCleaner.RequiresElevation(mode)) return null;
         using var timeout = new CancellationTokenSource(RunTimeout);
         try
         {
+            // 组件过期或没装：就地弹一次 UAC 修好它，而不是静默退化成温和档。
+            // （worker 是安装时拷贝的二进制，程序更新后必须重新部署一次）
             if (!await Task.Run(IsTaskInstalled).WaitAsync(timeout.Token).ConfigureAwait(false))
-                return null;
+            {
+                var prepared = await PrepareTask().ConfigureAwait(false);
+                if (prepared != MaintenanceResult.Success || !await Task.Run(IsTaskInstalled).ConfigureAwait(false))
+                {
+                    LastRunError = prepared == MaintenanceResult.Cancelled
+                        ? "未获得授权，已回落到温和档"
+                        : "清理组件更新失败，已回落到温和档";
+                    return null;
+                }
+            }
 
             // 同一用户的多个登录会话共用 TEMP。
+            var path = RequestPath;
             using var requestLock = new FileStream(path + ".lock", FileMode.OpenOrCreate,
                 FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
-            var request = new Request(Guid.NewGuid(), mode, Environment.ProcessId, foregroundPid, expires);
+            var request = new Request(Guid.NewGuid(), mode, Environment.ProcessId, foregroundPid,
+                DateTimeOffset.UtcNow + RequestTtl);
             try
             {
                 WriteJson(path, request);
@@ -217,7 +234,7 @@ internal static class ElevatedClean
             var request = ReadJson<Request>(args[1]);
             var now = DateTimeOffset.UtcNow;
             if (request is null || request.Id == Guid.Empty || request.ParentPid <= 0
-                || request.Mode is not (MemoryCleaner.Standard or MemoryCleaner.Thorough)
+                || !MemoryCleaner.RequiresElevation(request.Mode)
                 || request.Expires <= now || request.Expires > now + RequestTtl + TimeSpan.FromSeconds(10)
                 || ReadJson<Reply>(ResultPath)?.Id == request.Id)
                 return 2;
@@ -242,7 +259,7 @@ internal static class ElevatedClean
         }
 
         var source = Path.GetDirectoryName(ExecutablePath())!;
-        foreach (var name in new[] { "Flick.exe", "Flick.dll", "Flick.deps.json", "Flick.runtimeconfig.json" })
+        foreach (var name in WorkerFiles)
         {
             var destination = Path.Combine(WorkerDirectory, name);
             if (!SamePath(Path.Combine(source, name), destination))
@@ -276,7 +293,7 @@ internal static class ElevatedClean
             definition.Settings.DisallowStartIfOnBatteries = false;
             definition.Settings.StopIfGoingOnBatteries = false;
             definition.Settings.MultipleInstances = 2; // IgnoreNew
-            definition.Settings.ExecutionTimeLimit = "PT30S";
+            definition.Settings.ExecutionTimeLimit = XmlConvert.ToString(WorkerRunLimit);
             folder.RegisterTaskDefinition(TaskLeaf, definition, TaskUpdateWithoutPrincipalAce,
                 sid, null, TaskLogonInteractiveToken, taskAcl);
         }

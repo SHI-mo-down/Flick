@@ -135,6 +135,7 @@
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <EventSetter Event="Checked" Handler="OnCleanModeChanged" />
+            <EventSetter Event="Click" Handler="OnCleanModeClicked" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
@@ -212,20 +213,33 @@
                 </Grid>
 
                 <TextBlock Text="内存清理" Style="{StaticResource SectionTitle}" Height="16" Margin="0,0,0,8" />
-                <Grid Height="40" Margin="0,0,0,8">
+                <Grid Height="40" Margin="0,0,0,4">
                     <Border Background="{StaticResource Panel}" CornerRadius="10"
                             BorderBrush="{StaticResource Line}" BorderThickness="1" />
-                    <UniformGrid x:Name="CleanModeSelector" Rows="1" Margin="4"
+                    <UniformGrid x:Name="CleanModeSelector" Rows="1" Columns="4" Margin="4"
                                  AutomationProperties.Name="内存清理档位"
                                  KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle">
                         <RadioButton Style="{StaticResource CleanModeOption}" Tag="gentle" Content="温和"
-                                     AutomationProperties.HelpText="清理后台进程工作集，无需管理员权限。" />
+                                     AutomationProperties.HelpText="清理后台进程工作集，预计不到 1 秒，无需管理员权限。" />
                         <RadioButton Style="{StaticResource CleanModeOption}" Tag="standard" Content="标准"
-                                     AutomationProperties.HelpText="额外清理低优先级缓存。" />
+                                     AutomationProperties.HelpText="额外清理低优先级备用列表，预计 1–3 秒，需要管理员权限。" />
                         <RadioButton Style="{StaticResource CleanModeOption}" Tag="thorough" Content="彻底"
-                                     AutomationProperties.HelpText="清理全局缓存和工作集，可能暂时增加磁盘活动。" />
+                                     AutomationProperties.HelpText="额外清理全局工作集、写回修改页并收缩文件缓存，预计 4–11 秒，需要管理员权限。" />
+                        <RadioButton Style="{StaticResource CleanModeOption}" Tag="extreme" Content="极彻底"
+                                     AutomationProperties.HelpText="额外清空完整备用列表，可能耗时约 60 秒，需要管理员权限。" />
                     </UniformGrid>
                 </Grid>
+                <UniformGrid Rows="1" Columns="4" Height="16" Margin="4,0,4,8">
+                    <UniformGrid.Resources>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                            <Setter Property="TextAlignment" Value="Center" />
+                        </Style>
+                    </UniformGrid.Resources>
+                    <TextBlock Text="&lt;1s 免提权" />
+                    <TextBlock Text="1–3s 管理员" />
+                    <TextBlock Text="4–11s 管理员" />
+                    <TextBlock Text="约60s 管理员" />
+                </UniformGrid>
                 <TextBlock x:Name="CleanModeStatus" Style="{StaticResource Hint}" Height="16"
                            AutomationProperties.LiveSetting="Polite" />
             </StackPanel>

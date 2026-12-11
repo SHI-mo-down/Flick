@@ -69,6 +69,8 @@ public partial class MainWindow : Window
     private TrayIcon? _trayIcon;
     private IntPtr _hwnd;
     private bool _busy;
+    private long? _cleanupStarted;
+    private bool _showingCleanupFeedback;
     private bool _hiddenForFullscreen;
     private bool _hiddenByTray;
     private bool _showOverFullscreen;
@@ -119,9 +121,6 @@ public partial class MainWindow : Window
 
         _idleSections = new[] { ClipboardSection, CpuLabelSection, MemLabelSection, FlickSection }
             .Select(section => ((FrameworkElement)section, section.Height)).ToArray();
-
-        if (ElevatedClean.RestoreGentleIfTaskUnavailable(_settings))
-            _cleanModeNotice = "未找到可用的管理员清理任务，已恢复温和模式";
 
         BuildMeter(CpuMeter, _cpuCells);
         BuildMeter(MemMeter, _memCells);
@@ -465,7 +464,7 @@ public partial class MainWindow : Window
         if (_settings.CleanMode == mode) return;
         _settings.CleanMode = mode;
         _settings.Save();
-        UpdateTrayTooltip();
+        UpdateCleanupStatus();
     }
 
     private void SyncSettingsCleanMode() =>
@@ -885,7 +884,7 @@ public partial class MainWindow : Window
 
     // ---------------------------------------------------------------- 行为
     private bool CanIdle => IsLoaded && !_closed && !_previewArmed && !Card.IsMouseOver
-        && _press == Press.None && _settingsWindow is null && !_busy;
+        && _press == Press.None && _settingsWindow is null && !_showingCleanupFeedback;
 
     private void ResetIdleTimer()
     {
@@ -988,15 +987,19 @@ public partial class MainWindow : Window
     private void OnTick(object? sender, EventArgs e)
     {
         _monitor.Sample();
-        // 清理期间也继续刷新仪表，否则等 60 秒看起来像卡死
         Render();
-        UpdateTrayTooltip();
+        UpdateCleanupStatus();
         UpdateFullscreenVisibility();
         if (++_tickCount % 15 == 0) TrimIfHeavy();
     }
 
-    private void UpdateTrayTooltip() =>
-        _trayIcon?.UpdateTooltip((int)_monitor.MemoryPercent, SettingsWindow.CleanModeLabel(_settings.CleanMode));
+    private void UpdateCleanupStatus()
+    {
+        int? seconds = _cleanupStarted is long started ? (int)Stopwatch.GetElapsedTime(started).TotalSeconds : null;
+        if (seconds is int elapsed && !_showingCleanupFeedback)
+            FlickText.Text = $"清理中\n{elapsed}s";
+        _trayIcon?.UpdateTooltip((int)_monitor.MemoryPercent, SettingsWindow.CleanModeLabel(_settings.CleanMode), seconds);
+    }
 
     private void ToggleRail()
     {
@@ -1035,59 +1038,50 @@ public partial class MainWindow : Window
         else Hide();
     }
 
-    private async void RunCleanup()
+    private void RunCleanup()
     {
         if (_busy || _changingCleanAccess) return;
         _busy = true;
-        ResetIdleTimer();
+        _cleanupStarted = Stopwatch.GetTimestamp();
+        UpdateFlickBackground();
+        UpdateCleanupStatus();
+        _ = CompleteCleanupAsync(_settings.CleanMode, ForegroundPid());
+    }
 
-        FlickButton.Background = SoftHoverBrush;
-        FlickText.Text = "清理中…";
-
-        // 彻底档最慢一次实测 62 秒，靠秒数让人知道还在动
-        var started = DateTime.UtcNow;
-        var ticker = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background,
-            (_, _) => FlickText.Text = $"清理中 {(DateTime.UtcNow - started).TotalSeconds:0}s", Dispatcher);
-        ticker.Start();
-
-        var app = Application.Current;
-        app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-        var mode = _settings.CleanMode;
-        var foreground = ForegroundPid();
-        const string fallbackNotice = "提权清理未响应，已回落到温和档";
-        var fellBack = false;
+    private async Task CompleteCleanupAsync(string mode, int foreground)
+    {
+        string? fallbackNotice = null;
+        var restoreIdle = false;
+        string label;
+        string? tooltip;
         try
         {
             var result = mode == MemoryCleaner.Gentle
                 ? await Task.Run(() => MemoryCleaner.RunGentle(foreground))
                 : await Task.Run(() => ElevatedClean.RunTask(mode, foreground));
             if (_closed) return;
-            if (result is null)
+            if (mode != MemoryCleaner.Gentle && (result is null || result.Steps.All(step => step.Error is not null)))
             {
-                ticker.Stop();
-                fellBack = true;
-                FlickText.Text = "提权清理\n未响应";
-                FlickButton.ToolTip = fallbackNotice;
-                result = await Task.Run(() => MemoryCleaner.RunGentle(foreground));
+                fallbackNotice = "提权清理未响应，本次回落到温和档";
+                restoreIdle = ShowCleanupFeedback("未响应", fallbackNotice);
+                var fallback = Task.Run(() => MemoryCleaner.RunGentle(foreground));
+                await Task.WhenAll(fallback, Task.Delay(1200));
+                result = await fallback;
+                if (_closed) return;
             }
 
-            // 清理已结束，剩下的 1.2 秒是等脏页写回
-            ticker.Stop();
-            FlickText.Text = "写回中…";
-            await Task.Delay(1200);
-            if (_closed) return;
             _monitor.Sample();
             Render();
             RefreshClipboard();
 
-            var errors = result.Steps.Where(step => step.Error is not null).ToArray();
+            var errors = result?.Steps.Where(step => step.Error is not null).ToArray() ?? [];
             var details = errors.Select(step => $"{step.Name} · {step.Error}");
-            if (fellBack) details = details.Prepend(fallbackNotice);
-            FlickButton.ToolTip = fellBack || errors.Length > 0 ? string.Join(Environment.NewLine, details) : null;
-            var delta = result.AvailableBefore is { } before
+            if (fallbackNotice is not null) details = details.Prepend(fallbackNotice);
+            tooltip = fallbackNotice is not null || errors.Length > 0 ? string.Join(Environment.NewLine, details) : null;
+            var delta = result?.AvailableBefore is { } before
                 ? (long)_monitor.AvailableBytes - (long)before
-                : result.ReleasedBytes ?? 0;
-            FlickText.Text = errors.Length == result.Steps.Length ? "清理失败"
+                : result?.ReleasedBytes ?? 0;
+            label = result is null || errors.Length == result.Steps.Length ? "未响应"
                 : errors.Length > 0 ? "部分完成"
                 : delta > 0 ? $"↓{delta / 1073741824.0:0.0}G" : "—";
         }
@@ -1095,25 +1089,35 @@ public partial class MainWindow : Window
             or JsonException or InvalidOperationException)
         {
             if (_closed) return;
-            FlickButton.ToolTip = fellBack ? fallbackNotice + Environment.NewLine + e.Message : e.Message;
-            FlickText.Text = "清理失败";
-        }
-        finally
-        {
-            // 退出竖轨后，仍等当前清理请求收尾。
-            if (_closed) app.Shutdown();
-            else app.ShutdownMode = ShutdownMode.OnMainWindowClose;
+            tooltip = fallbackNotice is null ? e.Message : fallbackNotice + Environment.NewLine + e.Message;
+            label = "未响应";
         }
 
-        await Task.Delay(2200);
+        _cleanupStarted = null;
+        UpdateCleanupStatus();
+        var expanded = ShowCleanupFeedback(label, tooltip);
+        restoreIdle |= expanded;
+        await Task.Delay(2200 + (expanded ? Motion.Duration(IdleSlideDuration) : 0));
         if (_closed) return;
 
         FlickText.Text = "FLICK";
         FlickButton.ToolTip = null;
         _busy = false;
+        _showingCleanupFeedback = false;
+        if (restoreIdle && CanIdle) SetIdle(true);
         ResetIdleTimer();
         UpdateFlickBackground();
-        Render();
+    }
+
+    private bool ShowCleanupFeedback(string label, string? tooltip)
+    {
+        var wasIdle = _isIdle;
+        _showingCleanupFeedback = true;
+        SetIdle(false);
+        ResetIdleTimer();
+        FlickText.Text = label;
+        FlickButton.ToolTip = tooltip;
+        return wasIdle;
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)

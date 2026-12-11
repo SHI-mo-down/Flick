@@ -67,6 +67,7 @@ public partial class SettingsWindow : Window
     {
         MemoryCleaner.Standard => "标准",
         MemoryCleaner.Thorough => "彻底",
+        MemoryCleaner.Extreme => "极彻底",
         _ => "温和",
     };
 
@@ -80,7 +81,7 @@ public partial class SettingsWindow : Window
         CleanModeSelector.IsEnabled = CloseButton.IsEnabled = QuitButton.IsEnabled = !busy;
         CleanModeStatus.Text = notice ?? (mode == MemoryCleaner.Gentle
             ? "只清理后台进程，无需管理员权限"
-            : "清理时将直接以管理员身份运行");
+            : "点击管理员档位可检查清理权限");
         CleanModeStatus.SetResourceReference(TextBlock.ForegroundProperty, failed ? "CoralError" : "Muted");
     }
 
@@ -166,5 +167,12 @@ public partial class SettingsWindow : Window
             return;
 
         await _setCleanMode(mode);
+    }
+
+    private void OnCleanModeClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton { IsChecked: true, Tag: string mode }
+            && mode == _settings.CleanMode && MemoryCleaner.RequiresElevation(mode))
+            OnCleanModeChanged(sender, e);
     }
 }

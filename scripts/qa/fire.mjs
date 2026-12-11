@@ -513,6 +513,39 @@ const TASKS = {
     build: 'src/Flick.App',
     artifact: 'src/Flick.App/bin/Release/net10.0-windows/Flick.exe',
   },
+
+  // ---------------------------------------------------------------- v2.4：四档 + 非阻塞
+  'modes-async': {
+    kind: 'code',
+    project: 'src/Flick.App',
+    files: [
+      'src/Flick.App/Services/MemoryCleaner.cs',
+      'src/Flick.App/Services/ElevatedClean.cs',
+      'src/Flick.App/MainWindow.xaml.cs',
+      'src/Flick.App/SettingsWindow.xaml',
+      'design/refine/settings.html',
+      'docs/26-分档与非阻塞.md',
+    ],
+    contains: [
+      ['src/Flick.App/Services/MemoryCleaner.cs', 'Extreme', '没有极彻底档'],
+      ['src/Flick.App/Services/ElevatedClean.cs', 'IsTaskInstalled', 'worker 检测逻辑不见了'],
+      ['src/Flick.App/MainWindow.xaml.cs', 'Idle', '闲置态被删了'],
+      ['src/Flick.App/MainWindow.xaml.cs', 'TrayIcon', '托盘逻辑被删了'],
+      ['src/Flick.App/SettingsWindow.xaml', 'CleanModeSelector', '分档选择器不见了'],
+    ],
+    notContains: [
+      ['src/Flick.App/SettingsWindow.xaml', 'ComboBox', '又用回系统下拉框了'],
+      ['src/Flick.App/MainWindow.xaml.cs', '_hotZone.Present(', '热区浮层又回来了'],
+    ],
+    lightColor: 'src/Flick.App/MainWindow.xaml.cs',
+    maxWidth: 54,
+    render: {
+      html: 'design/refine/settings.html', shot: 'assets/shots/settings-modes.png',
+      w: 900, h: 700, dsf: 2, label: '四档参考稿',
+    },
+    build: 'src/Flick.App',
+    artifact: 'src/Flick.App/bin/Release/net10.0-windows/Flick.exe',
+  },
 };
 
 // ------------------------------------------------------------------ 基础工具

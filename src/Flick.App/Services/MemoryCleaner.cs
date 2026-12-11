@@ -15,6 +15,9 @@ internal static class MemoryCleaner
     public const string Gentle = "gentle";
     public const string Standard = "standard";
     public const string Thorough = "thorough";
+    public const string Extreme = "extreme";
+
+    public static bool RequiresElevation(string mode) => mode is Standard or Thorough or Extreme;
 
     private const int SystemMemoryListInformation = 80;
     private const int MemoryEmptyWorkingSets = 2;
@@ -57,20 +60,18 @@ internal static class MemoryCleaner
     {
         var before = AvailableBytes();
         var steps = new List<Step> { Trim(parentPid, foregroundPid, user) };
-        if (mode != Gentle)
+        if (RequiresElevation(mode))
         {
             var profile = EnablePrivilege("SeProfileSingleProcessPrivilege");
-            if (mode == Standard)
-            {
-                steps.Add(MemoryList("MemoryPurgeLowPriorityStandbyList", MemoryPurgeLowPriorityStandbyList, profile));
-            }
-            else
+            steps.Add(MemoryList("MemoryPurgeLowPriorityStandbyList", MemoryPurgeLowPriorityStandbyList, profile));
+            if (mode is Thorough or Extreme)
             {
                 steps.Add(MemoryList("MemoryEmptyWorkingSets", MemoryEmptyWorkingSets, profile));
-                steps.Add(FlushFileCache());
                 steps.Add(MemoryList("MemoryFlushModifiedList", MemoryFlushModifiedList, profile));
-                steps.Add(MemoryList("MemoryPurgeStandbyList", MemoryPurgeStandbyList, profile));
+                steps.Add(FlushFileCache());
             }
+            if (mode == Extreme)
+                steps.Add(MemoryList("MemoryPurgeStandbyList", MemoryPurgeStandbyList, profile));
         }
 
         var after = AvailableBytes();
