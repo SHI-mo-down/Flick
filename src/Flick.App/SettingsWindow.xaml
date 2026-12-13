@@ -68,31 +68,19 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
-        <Style x:Key="SoftActionButton" TargetType="Button" BasedOn="{StaticResource QuietButton}">
-            <Setter Property="Background" Value="#F6D1B6" />
-            <Setter Property="Foreground" Value="#773012" />
+        <Style x:Key="ModeDuration" TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="TextAlignment" Value="Center" />
             <Style.Triggers>
-                <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="Background" Value="#F3DCC6" />
-                    <Setter Property="Foreground" Value="{StaticResource Muted}" />
-                </Trigger>
-                <MultiTrigger>
-                    <MultiTrigger.Conditions>
-                        <Condition Property="IsEnabled" Value="True" />
-                        <Condition Property="IsMouseOver" Value="True" />
-                    </MultiTrigger.Conditions>
-                    <Setter Property="Background" Value="#F1C09E" />
-                </MultiTrigger>
-                <MultiTrigger>
-                    <MultiTrigger.Conditions>
-                        <Condition Property="IsEnabled" Value="True" />
-                        <Condition Property="IsPressed" Value="True" />
-                    </MultiTrigger.Conditions>
-                    <Setter Property="Background" Value="#EDB18B" />
-                </MultiTrigger>
+                <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=RadioButton}}" Value="True">
+                    <Setter Property="Foreground" Value="#493021" />
+                </DataTrigger>
             </Style.Triggers>
         </Style>
         <Style x:Key="Preference" TargetType="ToggleButton">
+            <EventSetter Event="Loaded" Handler="OnSwitchVisualChanged" />
+            <EventSetter Event="Checked" Handler="OnSwitchVisualChanged" />
+            <EventSetter Event="Unchecked" Handler="OnSwitchVisualChanged" />
             <Setter Property="Height" Value="48" />
             <Setter Property="Foreground" Value="{StaticResource Ink}" />
             <Setter Property="Cursor" Value="Hand" />
@@ -118,7 +106,6 @@
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Track" Property="Background" Value="{StaticResource TrackOn}" />
                                 <Setter TargetName="Thumb" Property="Background" Value="{StaticResource Ivory}" />
-                                <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
@@ -143,9 +130,6 @@
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Segment" Property="Background" Value="{StaticResource SegmentFill}" />
-                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Segment" Property="BorderBrush" Value="{StaticResource Line}" />
                             </Trigger>
@@ -167,8 +151,8 @@
             BorderThickness="1" Padding="15" Opacity="0" RenderTransformOrigin="0.5,0.5">
         <Border.RenderTransform>
             <TransformGroup>
-                <ScaleTransform x:Name="CardScale" ScaleX="0.96" ScaleY="0.96" />
-                <TranslateTransform x:Name="CardOffset" Y="8" />
+                <ScaleTransform x:Name="CardScale" ScaleX="0.98" ScaleY="0.98" />
+                <TranslateTransform x:Name="CardOffset" Y="5" />
             </TransformGroup>
         </Border.RenderTransform>
         <Border.Effect>
@@ -204,7 +188,7 @@
                                       Checked="OnClipboardChanged" Unchecked="OnClipboardChanged">
                             <StackPanel>
                                 <TextBlock Text="剪贴板提示" FontWeight="SemiBold" Height="20" />
-                                <TextBlock Text="在竖轨显示剪贴板摘要" Style="{StaticResource Hint}" Height="16" Margin="0,4,0,0" />
+                                <TextBlock Text="显示字数、文件数量或图片类型" Style="{StaticResource Hint}" Height="16" Margin="0,4,0,0" />
                             </StackPanel>
                         </ToggleButton>
                     </StackPanel>
@@ -212,42 +196,64 @@
                             Background="{StaticResource Line}" IsHitTestVisible="False" />
                 </Grid>
 
-                <TextBlock Text="内存清理" Style="{StaticResource SectionTitle}" Height="16" Margin="0,0,0,8" />
-                <Grid Height="40" Margin="0,0,0,4">
+                <Grid Height="16" Margin="0,0,0,8">
+                    <TextBlock Text="内存清理" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="仅温和档无需管理员权限" Style="{StaticResource Hint}" HorizontalAlignment="Right" />
+                </Grid>
+                <Grid Height="56" Margin="0,0,0,12">
                     <Border Background="{StaticResource Panel}" CornerRadius="10"
                             BorderBrush="{StaticResource Line}" BorderThickness="1" />
+                    <Border x:Name="ModeHighlight" Margin="4" Width="70" HorizontalAlignment="Left"
+                            Background="{StaticResource SegmentFill}" CornerRadius="8" IsHitTestVisible="False">
+                        <Border.RenderTransform>
+                            <TranslateTransform x:Name="ModeOffset" />
+                        </Border.RenderTransform>
+                    </Border>
                     <UniformGrid x:Name="CleanModeSelector" Rows="1" Columns="4" Margin="4"
                                  AutomationProperties.Name="内存清理档位"
                                  KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle">
-                        <RadioButton Style="{StaticResource CleanModeOption}" Tag="gentle" Content="温和"
-                                     AutomationProperties.HelpText="清理后台进程工作集，预计不到 1 秒，无需管理员权限。" />
-                        <RadioButton Style="{StaticResource CleanModeOption}" Tag="standard" Content="标准"
-                                     AutomationProperties.HelpText="额外清理低优先级备用列表，预计 1–3 秒，需要管理员权限。" />
-                        <RadioButton Style="{StaticResource CleanModeOption}" Tag="thorough" Content="彻底"
-                                     AutomationProperties.HelpText="额外清理全局工作集、写回修改页并收缩文件缓存，预计 4–11 秒，需要管理员权限。" />
-                        <RadioButton Style="{StaticResource CleanModeOption}" Tag="extreme" Content="极彻底"
-                                     AutomationProperties.HelpText="额外清空完整备用列表，可能耗时约 60 秒，需要管理员权限。" />
+                        <RadioButton Style="{StaticResource CleanModeOption}" Tag="gentle" AutomationProperties.Name="温和"
+                                     AutomationProperties.HelpText="清理后台进程工作集，预计不到 1 秒，无需管理员权限。">
+                            <StackPanel>
+                                <TextBlock Text="温和" TextAlignment="Center" />
+                                <TextBlock Text="&lt;1 秒" Style="{StaticResource ModeDuration}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Style="{StaticResource CleanModeOption}" Tag="standard" AutomationProperties.Name="标准"
+                                     AutomationProperties.HelpText="额外清理低优先级备用列表，预计 1–3 秒，需要管理员权限。">
+                            <StackPanel>
+                                <TextBlock Text="标准" TextAlignment="Center" />
+                                <TextBlock Text="1–3 秒" Style="{StaticResource ModeDuration}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Style="{StaticResource CleanModeOption}" Tag="thorough" AutomationProperties.Name="彻底"
+                                     AutomationProperties.HelpText="清理全局工作集、写回修改页并收缩文件缓存，预计 4–11 秒，需要管理员权限。">
+                            <StackPanel>
+                                <TextBlock Text="彻底" TextAlignment="Center" />
+                                <TextBlock Text="4–11 秒" Style="{StaticResource ModeDuration}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Style="{StaticResource CleanModeOption}" Tag="extreme" AutomationProperties.Name="极彻底"
+                                     AutomationProperties.HelpText="额外清空完整备用列表，可能耗时约 60 秒，需要管理员权限。">
+                            <StackPanel>
+                                <TextBlock Text="极彻底" TextAlignment="Center" />
+                                <TextBlock Text="约 60 秒" Style="{StaticResource ModeDuration}" />
+                            </StackPanel>
+                        </RadioButton>
                     </UniformGrid>
                 </Grid>
-                <UniformGrid Rows="1" Columns="4" Height="16" Margin="4,0,4,8">
-                    <UniformGrid.Resources>
-                        <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
-                            <Setter Property="TextAlignment" Value="Center" />
-                        </Style>
-                    </UniformGrid.Resources>
-                    <TextBlock Text="&lt;1s 免提权" />
-                    <TextBlock Text="1–3s 管理员" />
-                    <TextBlock Text="4–11s 管理员" />
-                    <TextBlock Text="约60s 管理员" />
-                </UniformGrid>
-                <TextBlock x:Name="CleanModeStatus" Style="{StaticResource Hint}" Height="16"
-                           AutomationProperties.LiveSetting="Polite" />
+                <StackPanel x:Name="ModeExplanation">
+                    <TextBlock x:Name="ModeSummary" FontWeight="SemiBold" Height="20" />
+                    <TextBlock x:Name="CleanModeStatus" FontSize="11" Foreground="{StaticResource Muted}"
+                               TextWrapping="Wrap" LineHeight="18" Margin="0,4,0,0"
+                               AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
             </StackPanel>
             <Grid Height="44" VerticalAlignment="Bottom">
                 <Border Height="1" VerticalAlignment="Top" Background="{StaticResource Line}" />
                 <Grid Margin="0,12,0,0">
                     <TextBlock x:Name="VersionLabel" FontSize="10" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
-                    <Button x:Name="QuitButton" Content="退出 FLICK" Style="{StaticResource SoftActionButton}"
+                    <Button x:Name="QuitButton" Content="退出 FLICK" Style="{StaticResource QuietButton}" Foreground="#773012"
                             HorizontalAlignment="Right" Click="OnQuitClick" />
                 </Grid>
             </Grid>

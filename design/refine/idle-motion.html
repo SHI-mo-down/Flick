@@ -63,19 +63,19 @@
       text-align: center;
       font: 600 9px/12px "Segoe UI", "Microsoft YaHei", sans-serif;
     }
-    .capsule-slot, .label, .button-slot { overflow: hidden; opacity: var(--opacity); }
+    .capsule-slot, .label, .button-slot { position: relative; opacity: var(--opacity); }
     .capsule-slot { height: calc(25px * var(--open)); }
     .capsule, .button { display: grid; place-items: center; border-radius: 7px; }
     .capsule { height: 20px; border: 1px solid #d4b99d; background: #fff5e6; }
-    .group { padding: 3px; border-radius: 6px; background: rgb(205 179 155 / var(--opacity)); }
+    .group { padding: 3px; border-radius: 6px; background: rgb(205 179 155 / var(--panel)); }
     .cells { display: grid; gap: 3px; }
-    .cell { height: 9px; border-radius: 2px; background: var(--empty); }
-    .cpu .cell:nth-child(n+5), .memory .cell:nth-child(n+2) { background: #c86a43; }
+    .cell { height: 9px; border-radius: 2px; background: var(--empty); box-shadow: inset 0 0 0 .8px rgb(143 113 84 / var(--rim)); }
+    .cpu .cell:nth-child(n+5), .memory .cell:nth-child(n+2) { background: #c86a43; box-shadow: none; }
     .label { height: calc(15px * var(--open)); }
-    .label span { display: block; margin-top: 3px; }
+    .label span { position: absolute; inset: 3px 0 auto; }
     .group-gap { height: calc(4px + var(--open) * 1px); }
     .button-slot { height: calc(33px * var(--open)); }
-    .button { height: 28px; margin-top: 5px; background: #eed9bf; }
+    .button { position: absolute; inset: auto 0 0; height: 28px; background: #eed9bf; }
     figcaption { padding: 10px 13px 12px; font-size: 12px; font-variant-numeric: tabular-nums; }
     dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 7px; margin: 0; }
     dd { margin: 0; color: #302119; }
@@ -93,10 +93,10 @@
   <main>
     <header>
       <h1>FLICK 闲置过渡</h1>
-      <p>高度与横移共用 260 ms 时间线。胶囊、标签、底板和按钮在前 140 ms 淡出，唤醒时沿原时间线回放。</p>
+      <p>高度与横移同步缓入缓出，共 260 ms。文字与按钮在前 80 ms 淡出，分组底板在前 140 ms 淡出。唤醒时反向播放。</p>
     </header>
     <section class="frames" aria-label="收起过程的四个时刻"></section>
-    <p class="legend">虚线标出固定的竖直中心。竖线右侧的斜纹区域位于屏幕外。</p>
+    <p class="legend">虚线标出固定的竖直中心，斜纹区域位于屏幕外。104 ms 时，空槽靠临时内阴影保留轮廓。</p>
   </main>
 
   <template id="frame">
@@ -127,9 +127,16 @@
     const dip = value => +value.toFixed(1) + ' DIP';
     const frames = document.querySelector('.frames');
     const template = document.querySelector('#frame');
-    for (const ms of [0, 80, 160, 260]) {
-      const progress = ease(ms / 260);
-      const opacity = 1 - ease(Math.min(1, ms / 140));
+    function smooth(value) {
+      const t = Math.max(0, Math.min(1, value));
+      return t * t * (3 - 2 * t);
+    }
+    for (const ms of [0, 40, 104, 260]) {
+      const t = ms / 260;
+      const arc = t * (1 - t);
+      const progress = smooth(t) + 2 * arc * arc * (1 - 2 * t);
+      const opacity = 1 - smooth(ms / 80);
+      const panel = 1 - ease(Math.min(1, ms / 140));
       const frame = template.content.cloneNode(true);
       frame.querySelector('h2').textContent = ms + ' ms';
       const [height, offset, fade] = frame.querySelectorAll('dd');
@@ -141,7 +148,9 @@
       rail.style.setProperty('--open', 1 - progress);
       rail.style.setProperty('--offset', 26 * progress + 'px');
       rail.style.setProperty('--opacity', opacity);
-      rail.style.setProperty('--empty', `color-mix(in srgb-linear, #fff1da ${percent(opacity)}, #e8dfd1)`);
+      rail.style.setProperty('--panel', panel);
+      rail.style.setProperty('--rim', .3 * smooth((ms - 48) / 48) * (1 - smooth((ms - 108) / 54)));
+      rail.style.setProperty('--empty', `color-mix(in srgb-linear, #fff1da ${panel * 100}%, #e8dfd1)`);
       for (const cells of rail.querySelectorAll('.cells')) {
         for (let index = 0; index < 6; index++) {
           const cell = document.createElement('span');

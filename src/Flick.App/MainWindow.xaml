@@ -17,10 +17,10 @@
 
     <Window.Resources>
         <Color x:Key="RailPaper">#FAF0E0</Color>
+        <SolidColorBrush x:Key="RailPaperBrush" Color="{StaticResource RailPaper}" />
         <Style x:Key="MeterGroupBackdrop" TargetType="Border">
             <Setter Property="Background" Value="#CDB39B" />
             <Setter Property="CornerRadius" Value="6" />
-            <Setter Property="Opacity" Value="{Binding Opacity, ElementName=ClipboardSection}" />
             <Setter Property="IsHitTestVisible" Value="False" />
         </Style>
         <Style x:Key="PopupMenuButton" TargetType="Button">
@@ -72,13 +72,13 @@
 
             <StackPanel>
                 <!-- 剪贴板字数：小胶囊 -->
-                <Grid x:Name="ClipboardSection" Height="25" ClipToBounds="True">
+                <!-- 收起时仅改变占位高度。文字在独立的画布上按原尺寸淡出。 -->
+                <Canvas x:Name="ClipboardSection" Height="25">
                     <Border Background="#FFF5E6"
                             BorderBrush="#D4B99D"
                             BorderThickness="1"
                             CornerRadius="7"
-                            Height="20"
-                            VerticalAlignment="Top">
+                            Width="44" Height="20">
                         <Viewbox StretchDirection="DownOnly" Margin="1,0">
                             <TextBlock x:Name="ClipLine"
                                        Text="—"
@@ -87,69 +87,76 @@
                                        Foreground="#6A4B36" />
                         </Viewbox>
                     </Border>
-                </Grid>
+                </Canvas>
 
                 <!-- CPU 分组 -->
-                <Grid>
-                    <Border Style="{StaticResource MeterGroupBackdrop}" />
+                <Grid x:Name="CpuGroup" Background="Transparent">
+                    <Border x:Name="CpuBackdrop" Style="{StaticResource MeterGroupBackdrop}" />
                     <StackPanel Margin="3">
                         <StackPanel x:Name="CpuMeter" />
-                        <Grid x:Name="CpuLabelSection" Height="15" ClipToBounds="True">
-                            <TextBlock Text="CPU"
-                                       FontSize="9"
-                                       FontWeight="SemiBold"
-                                       Foreground="#543C2D"
-                                       Height="12"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Top"
-                                       Margin="0,3,0,0" />
-                        </Grid>
+                        <Canvas x:Name="CpuLabelSection" Height="15">
+                            <Viewbox Width="42" Height="12" Canvas.Left="-2" Canvas.Top="3" StretchDirection="DownOnly">
+                                <TextBlock x:Name="CpuLabel" Text="CPU" FontSize="9" FontWeight="SemiBold"
+                                           Foreground="#543C2D" />
+                            </Viewbox>
+                        </Canvas>
                     </StackPanel>
                 </Grid>
 
                 <Border x:Name="MeterGap" Height="5" />
 
                 <!-- 内存分组 -->
-                <Grid>
-                    <Border Style="{StaticResource MeterGroupBackdrop}" />
+                <Grid x:Name="MemGroup" Background="Transparent">
+                    <Border x:Name="MemBackdrop" Style="{StaticResource MeterGroupBackdrop}" />
                     <StackPanel Margin="3">
                         <StackPanel x:Name="MemMeter" />
-                        <Grid x:Name="MemLabelSection" Height="15" ClipToBounds="True">
-                            <TextBlock Text="内存"
-                                       FontSize="9"
-                                       FontWeight="SemiBold"
-                                       Foreground="#543C2D"
-                                       Height="12"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Top"
-                                       Margin="0,3,0,0" />
-                        </Grid>
+                        <Canvas x:Name="MemLabelSection" Height="15">
+                            <Viewbox Width="42" Height="12" Canvas.Left="-2" Canvas.Top="3" StretchDirection="DownOnly">
+                                <TextBlock x:Name="MemLabel" Text="内存" FontSize="9" FontWeight="SemiBold"
+                                           Foreground="#543C2D" />
+                            </Viewbox>
+                        </Canvas>
                     </StackPanel>
                 </Grid>
 
                 <!-- FLICK 按钮 -->
-                <Grid x:Name="FlickSection" Height="33" ClipToBounds="True">
+                <Canvas x:Name="FlickSection" Height="33">
                     <Border x:Name="FlickButton"
-                            Height="28"
-                            Margin="0,5,0,0"
-                            VerticalAlignment="Top"
+                            Width="44" Height="28" Canvas.Bottom="0"
                             CornerRadius="7"
-                            Background="#EED9BF"
                             Cursor="Hand"
+                            ToolTipService.InitialShowDelay="450"
                             RenderTransformOrigin="0.5,0.5">
+                        <Border.ToolTip>
+                            <ToolTip x:Name="CleanupTip" Placement="Left" HasDropShadow="False">
+                                <ToolTip.Template>
+                                    <ControlTemplate TargetType="ToolTip">
+                                        <Border CornerRadius="8" Padding="10,7" Background="{StaticResource RailPaperBrush}"
+                                                BorderBrush="#D4B99D" BorderThickness="1">
+                                            <ContentPresenter />
+                                        </Border>
+                                    </ControlTemplate>
+                                </ToolTip.Template>
+                                <TextBlock x:Name="CleanupHint" MaxWidth="280" TextWrapping="Wrap"
+                                           FontSize="11" Foreground="#543C2D" LineHeight="17" />
+                            </ToolTip>
+                        </Border.ToolTip>
+                        <Border.Background>
+                            <SolidColorBrush x:Name="ButtonFill" Color="#EED9BF" />
+                        </Border.Background>
                         <Border.RenderTransform>
-                            <ScaleTransform x:Name="FlickScale" />
+                            <TransformGroup>
+                                <ScaleTransform x:Name="FlickScale" />
+                                <TranslateTransform x:Name="FlickOffset" />
+                            </TransformGroup>
                         </Border.RenderTransform>
                         <Grid>
                             <Border x:Name="ArmedButtonTint" Background="#E2A074" CornerRadius="7" Opacity="0" />
-                            <TextBlock x:Name="FlickText"
-                                       Text="FLICK"
-                                       TextAlignment="Center"
-                                       FontSize="9"
-                                       FontWeight="SemiBold"
-                                       Foreground="#543C2D"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" />
+                            <Viewbox x:Name="FlickFace" StretchDirection="DownOnly" Margin="1,0">
+                                <TextBlock x:Name="FlickText" Text="FLICK" TextAlignment="Center"
+                                           FontSize="9" FontWeight="SemiBold" Foreground="#543C2D"
+                                           LineHeight="11" LineStackingStrategy="BlockLineHeight" />
+                            </Viewbox>
                             <TextBlock x:Name="ArmedHint"
                                        Text="松开&#10;打开设置"
                                        FontSize="9"
@@ -163,7 +170,7 @@
                                        Opacity="0" />
                         </Grid>
                     </Border>
-                </Grid>
+                </Canvas>
             </StackPanel>
         </Border>
         <Grid x:Name="ArmedGlow" Opacity="0" IsHitTestVisible="False">

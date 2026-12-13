@@ -130,12 +130,11 @@ internal static class ElevatedClean
         }
     }
 
-    /// <summary>最近一次提权清理失败的原因，供界面就地展示。</summary>
-    public static string? LastRunError { get; private set; }
+    internal enum RunFailure { None, Cancelled, SetupFailed, TimedOut, Failed }
 
-    public static async Task<MemoryCleaner.Result?> RunTask(string mode, int foregroundPid)
+    public static async Task<(MemoryCleaner.Result? Result, RunFailure Failure)> RunTask(string mode, int foregroundPid)
     {
-        if (!MemoryCleaner.RequiresElevation(mode)) return null;
+        if (!MemoryCleaner.RequiresElevation(mode)) return (null, RunFailure.Failed);
         using var timeout = new CancellationTokenSource(RunTimeout);
         try
         {
@@ -146,10 +145,8 @@ internal static class ElevatedClean
                 var prepared = await PrepareTask().ConfigureAwait(false);
                 if (prepared != MaintenanceResult.Success || !await Task.Run(IsTaskInstalled).ConfigureAwait(false))
                 {
-                    LastRunError = prepared == MaintenanceResult.Cancelled
-                        ? "未获得授权，已回落到温和档"
-                        : "清理组件更新失败，已回落到温和档";
-                    return null;
+                    return (null, prepared == MaintenanceResult.Cancelled
+                        ? RunFailure.Cancelled : RunFailure.SetupFailed);
                 }
             }
 
@@ -163,19 +160,19 @@ internal static class ElevatedClean
             {
                 WriteJson(path, request);
                 if (await Schtasks(timeout.Token, "/run", "/tn", TaskName).ConfigureAwait(false) != 0)
-                    return null;
+                    return (null, RunFailure.Failed);
 
                 while (!timeout.IsCancellationRequested)
                 {
                     var reply = ReadJson<Reply>(ResultPath);
-                    if (reply?.Id == request.Id) return reply.Result;
+                    if (reply?.Id == request.Id) return (reply.Result, RunFailure.None);
                     await Task.Delay(100, timeout.Token).ConfigureAwait(false);
                 }
             }
             finally { DeleteFile(path); }
         }
         catch (Exception e) when (IsOperationalError(e)) { }
-        return null;
+        return (null, timeout.IsCancellationRequested ? RunFailure.TimedOut : RunFailure.Failed);
     }
 
     public static int RunMaintenance(string[] args)

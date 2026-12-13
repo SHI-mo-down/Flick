@@ -1,6 +1,7 @@
 // 连接各项偏好，并显示清理档位和授权状态。
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -23,6 +24,8 @@ public partial class SettingsWindow : Window
     private bool _restoringMode;
     private bool _closing;
     private bool _restoreFocus;
+    private bool _fromDrag;
+    private string? _displayedMode;
 
     internal SettingsWindow(AppSettings settings, Action<bool> setClipboard, Func<string, Task> setCleanMode, Action quit,
         NativeMethods.MonitorArea monitor, IntPtr previousWindow)
@@ -46,8 +49,9 @@ public partial class SettingsWindow : Window
         }));
     }
 
-    internal void Open()
+    internal void Open(bool fromDrag)
     {
+        _fromDrag = fromDrag;
         new WindowInteropHelper(this).EnsureHandle();
         Recenter();
         Show();
@@ -75,14 +79,39 @@ public partial class SettingsWindow : Window
     {
         var mode = _settings.CleanMode;
         _restoringMode = true;
-        CleanModeSelector.Children.Cast<RadioButton>().Single(option => Equals(option.Tag, mode)).IsChecked = true;
+        var selected = CleanModeSelector.Children.Cast<RadioButton>().Single(option => Equals(option.Tag, mode));
+        selected.IsChecked = true;
         _restoringMode = false;
 
         CleanModeSelector.IsEnabled = CloseButton.IsEnabled = QuitButton.IsEnabled = !busy;
-        CleanModeStatus.Text = notice ?? (mode == MemoryCleaner.Gentle
-            ? "只清理后台进程，无需管理员权限"
-            : "点击管理员档位可检查清理权限");
+        var (summary, description) = mode switch
+        {
+            MemoryCleaner.Standard => ("再清理低优先级备用内存", "保留其他备用内存，供应用再次使用。"),
+            MemoryCleaner.Thorough => ("清理全局工作集和文件缓存", "同时写回修改页。切回应用时，可能需要重新载入数据。"),
+            MemoryCleaner.Extreme => ("再清空全部备用内存", "备用内存本就可用，清空后可用量未必增加。"),
+            _ => ("只清理后台进程", "保留当前应用的工作集，适合日常使用。"),
+        };
+        if (_displayedMode != mode)
+        {
+            var x = CleanModeSelector.Children.IndexOf(selected) * ModeHighlight.Width;
+            Motion.To(ModeOffset, TranslateTransform.XProperty, x, IsLoaded ? 160 : 0);
+            if (IsLoaded) Motion.Reveal(ModeExplanation);
+            _displayedMode = mode;
+        }
+        ModeSummary.Text = summary;
+        CleanModeStatus.Text = notice ?? description;
         CleanModeStatus.SetResourceReference(TextBlock.ForegroundProperty, failed ? "CoralError" : "Muted");
+    }
+
+    private void OnSwitchVisualChanged(object sender, RoutedEventArgs e)
+    {
+        var toggle = (ToggleButton)sender;
+        if (!toggle.IsLoaded && e.RoutedEvent != LoadedEvent) return;
+        if (toggle.Template?.FindName("Thumb", toggle) is not Border thumb) return;
+        // WPF 会冻结控件模板里的变换。滑块各自持有可打断的动画对象。
+        if (thumb.RenderTransform is not TranslateTransform) thumb.RenderTransform = new TranslateTransform();
+        var duration = e.RoutedEvent == LoadedEvent ? 0 : 120;
+        Motion.To(thumb.RenderTransform, TranslateTransform.XProperty, toggle.IsChecked == true ? 24 : 0, duration);
     }
 
     protected override void OnContentRendered(EventArgs e)
@@ -91,7 +120,7 @@ public partial class SettingsWindow : Window
         if (_closing) return;
 
         if (CloseButton.IsEnabled) Keyboard.Focus(CloseButton);
-        AnimateCard(1, 1, 0, 220, EasingMode.EaseOut);
+        AnimateCard(1, 1, 0, 180, EasingMode.EaseOut, delay: _fromDrag ? 55 : 0);
     }
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
@@ -117,7 +146,7 @@ public partial class SettingsWindow : Window
         if (_closing || !CloseButton.IsEnabled) return;
         _closing = true;
         SettingsCard.IsHitTestVisible = false;
-        AnimateCard(0, 0.98, 4, 160, EasingMode.EaseIn, () =>
+        AnimateCard(0, 0.99, 3, 120, EasingMode.EaseIn, () =>
         {
             _restoreFocus = IsActive;
             Close();
@@ -125,12 +154,12 @@ public partial class SettingsWindow : Window
     }
 
     private void AnimateCard(double opacity, double scale, double offset, int duration, EasingMode easing,
-        Action? completed = null)
+        Action? completed = null, int delay = 0)
     {
-        Motion.To(CardScale, ScaleTransform.ScaleXProperty, scale, duration, easing);
-        Motion.To(CardScale, ScaleTransform.ScaleYProperty, scale, duration, easing);
-        Motion.To(CardOffset, TranslateTransform.YProperty, offset, duration, easing);
-        Motion.To(SettingsCard, OpacityProperty, opacity, duration, easing, completed);
+        Motion.To(CardScale, ScaleTransform.ScaleXProperty, scale, duration, easing, delay: delay);
+        Motion.To(CardScale, ScaleTransform.ScaleYProperty, scale, duration, easing, delay: delay);
+        Motion.To(CardOffset, TranslateTransform.YProperty, offset, duration, easing, delay: delay);
+        Motion.To(SettingsCard, OpacityProperty, opacity, duration, easing, completed, delay);
     }
 
     private void OnAutostartChanged(object sender, RoutedEventArgs e)

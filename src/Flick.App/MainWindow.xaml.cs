@@ -29,11 +29,9 @@ public partial class MainWindow : Window
     private const uint SWP_NOMOVE = 0x0002;
     private const int SPI_SETWORKAREA = 0x002F;
     private const int CellCount = 6;
-    private const double CellHeight = 9;
-    private const double CellGap = 3;
     private const int IdleSlideDuration = 260;
-    private const int IdleFadeDuration = 140;
-    private const double IdleEaseRamp = 0.12;
+    private const int IdleTextDuration = 80;
+    private const int IdlePanelDuration = 140;
 
     private const double ShadowPad = 10;
     private const double VerticalGap = 12;
@@ -43,20 +41,21 @@ public partial class MainWindow : Window
     private static readonly Color SunkenBrushColor = Color.FromRgb(0xFF, 0xF1, 0xDA);
     private static readonly Color IdleSunkenColor = Color.FromRgb(0xE8, 0xDF, 0xD1);
     private static readonly Brush LitBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xC8, 0x6A, 0x43)));
-    private static readonly Brush SoftBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xEE, 0xD9, 0xBF)));
-    private static readonly Brush SoftHoverBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xE5, 0xC8, 0xAA)));
+    private static readonly Color SoftColor = Color.FromRgb(0xEE, 0xD9, 0xBF);
+    private static readonly Color SoftHoverColor = Color.FromRgb(0xE5, 0xC8, 0xAA);
     private static readonly Brush InkBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x30, 0x21, 0x19)));
     private static readonly Brush PlaceholderBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x6A, 0x4B, 0x36)));
 
     private readonly SystemMonitor _monitor = new();
-    private readonly Border[] _cpuCells = new Border[CellCount];
-    private readonly Border[] _memCells = new Border[CellCount];
+    private readonly Meter _cpuMeter;
+    private readonly Meter _memMeter;
     private readonly DispatcherTimer _timer;
     private readonly DispatcherTimer _idleTimer;
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly TranslateTransform _snapProgress = new();
     private readonly RectangleGeometry _idleClip = new();
     private readonly SolidColorBrush _sunkenBrush = new(SunkenBrushColor);
+    private readonly SolidColorBrush _slotRim = new(Color.FromRgb(0x8F, 0x71, 0x54)) { Opacity = 0 };
     private readonly (FrameworkElement Section, double Height)[] _idleSections;
     private readonly StringBuilder? _motionFrames = Environment.GetEnvironmentVariable("FLICK_MOTION_LOG") == "1"
         ? new StringBuilder() : null;
@@ -70,6 +69,7 @@ public partial class MainWindow : Window
     private IntPtr _hwnd;
     private bool _busy;
     private long? _cleanupStarted;
+    private string? _lastCleanup;
     private bool _showingCleanupFeedback;
     private bool _hiddenForFullscreen;
     private bool _hiddenByTray;
@@ -84,7 +84,9 @@ public partial class MainWindow : Window
     private long _motionStarted;
     private TimeSpan? _lastIdleFrame;
     private double _expandedCardHeight;
-    private int _tickCount;
+    private long _nextTrimCheck = Environment.TickCount64 + 4000;
+    private bool _clipboardReading;
+    private bool _clipboardPending;
     // 帧探针：只在设置 FLICK_FRAME_LOG 环境变量时启用，用于量化拖动掉帧
     private readonly System.Diagnostics.Stopwatch _frameClock = new();
     private readonly List<double> _frameGaps = new();
@@ -122,11 +124,12 @@ public partial class MainWindow : Window
         _idleSections = new[] { ClipboardSection, CpuLabelSection, MemLabelSection, FlickSection }
             .Select(section => ((FrameworkElement)section, section.Height)).ToArray();
 
-        BuildMeter(CpuMeter, _cpuCells);
-        BuildMeter(MemMeter, _memCells);
+        _cpuMeter = new Meter(CpuGroup, CpuMeter, CpuLabel, CellCount, _sunkenBrush, _slotRim, LitBrush);
+        _memMeter = new Meter(MemGroup, MemMeter, MemLabel, CellCount, _sunkenBrush, _slotRim, LitBrush);
 
         _monitor.Sample();
         Render();
+        RefreshCleanupHint();
         _settings.Autostart = AutoStart.IsEnabled();
         RefreshClipboard();
         if (_previewArmed) SetArmed(false, duration: 0);
@@ -163,7 +166,6 @@ public partial class MainWindow : Window
         {
             if (_expandedCardHeight == 0) _expandedCardHeight = Card.ActualHeight;
             Reposition();
-            ScheduleSelfTrim();
             ResetIdleTimer();
         };
         SizeChanged += (_, _) => { if (_idleResizeAnchor is null && !_snapping && _press == Press.None) QueueGeometry(); };
@@ -275,6 +277,7 @@ public partial class MainWindow : Window
     private void ApplyDockCorners(bool docked)
     {
         const double r = 9;
+        CleanupTip.Placement = _settings.DockSide == "left" ? PlacementMode.Right : PlacementMode.Left;
         Card.CornerRadius = !docked
             ? new CornerRadius(r)
             : _settings.DockSide == "left"
@@ -390,7 +393,7 @@ public partial class MainWindow : Window
         if (restore) NativeMethods.RestoreForegroundWindow(_beforeMenu);
     }
 
-    private void OpenSettings(NativeMethods.MonitorArea monitor, IntPtr previousWindow)
+    private void OpenSettings(NativeMethods.MonitorArea monitor, IntPtr previousWindow, bool fromDrag = false)
     {
         if (_closed) return;
         if (_settingsWindow is { } existing)
@@ -409,7 +412,7 @@ public partial class MainWindow : Window
             ResetIdleTimer();
         };
         SyncSettingsCleanMode();
-        window.Open();
+        window.Open(fromDrag);
     }
 
     private async Task SelectCleanMode(string mode)
@@ -464,6 +467,7 @@ public partial class MainWindow : Window
         if (_settings.CleanMode == mode) return;
         _settings.CleanMode = mode;
         _settings.Save();
+        if (!_busy) RefreshCleanupHint();
         UpdateCleanupStatus();
     }
 
@@ -485,11 +489,7 @@ public partial class MainWindow : Window
         // 抓不住也不能放弃，否则用户第一次拖会毫无反应，以为程序坏了。
         _captured = Card.CaptureMouse() || Mouse.Capture(Card, CaptureMode.Element);
 
-        if (_idleSnap is null)
-        {
-            StopSnap();
-            ApplyDockCorners(docked: false);
-        }
+        if (_idleSnap is null) StopSnap();
         if (!button && Environment.GetEnvironmentVariable("FLICK_FRAME_LOG") == "1")
         {
             _frameGaps.Clear();
@@ -504,11 +504,12 @@ public partial class MainWindow : Window
         {
             Card.Cursor = Cursors.SizeAll;
             // HWND 移位不会使 WPF 的视觉树失效。按住时保持动画时钟推进，避免渲染回调降频。
-            DragEdge.BeginAnimation(OpacityProperty, new DoubleAnimation(0.90, 1, TimeSpan.FromSeconds(1))
-            {
-                AutoReverse = true,
-                RepeatBehavior = RepeatBehavior.Forever
-            });
+            if (SystemParameters.ClientAreaAnimation)
+                DragEdge.BeginAnimation(OpacityProperty, new DoubleAnimation(0.90, 1, TimeSpan.FromSeconds(1))
+                {
+                    AutoReverse = true,
+                    RepeatBehavior = RepeatBehavior.Forever
+                });
         }
         CompositionTarget.Rendering += TrackPress;
     }
@@ -587,8 +588,10 @@ public partial class MainWindow : Window
             if (target is { } zone)
             {
                 var previous = NativeMethods.GetForegroundWindow();
-                Reposition();
-                OpenSettings(zone, previous);
+                if (NativeMethods.FindMonitor(_settings.DockScreenKey) is { } home)
+                    SnapTo(DockPoint(home));
+                else Reposition();
+                OpenSettings(zone, previous, fromDrag: true);
             }
             else
             {
@@ -694,21 +697,9 @@ public partial class MainWindow : Window
         Motion.To(ArmedGlow, OpacityProperty, opacity, duration);
         Motion.To(ArmedButtonTint, OpacityProperty, opacity, duration);
         Motion.To(ArmedHint, OpacityProperty, opacity, duration);
-        Motion.To(FlickText, OpacityProperty, 1 - opacity, duration);
+        Motion.To(FlickFace, OpacityProperty, 1 - opacity, duration);
         var fill = armed ? Color.FromRgb(0xF8, 0xDD, 0xCB) : (Color)Resources["RailPaper"];
-        if (Motion.Duration(duration) == 0)
-        {
-            CardFill.BeginAnimation(SolidColorBrush.ColorProperty, null);
-            CardFill.Color = fill;
-        }
-        else
-        {
-            CardFill.BeginAnimation(SolidColorBrush.ColorProperty,
-                new ColorAnimation(CardFill.Color, fill, TimeSpan.FromMilliseconds(duration))
-                {
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-                });
-        }
+        Motion.Tint(CardFill, fill, duration);
     }
 
     private void SnapTo(Point target, int duration = 180)
@@ -732,6 +723,7 @@ public partial class MainWindow : Window
             if (Motion.Duration(duration) == 0 || !NativeMethods.GetWindowRect(_hwnd, out var bounds))
             {
                 MoveRail(target);
+                ApplyDockCorners(docked: true);
                 return;
             }
 
@@ -781,59 +773,32 @@ public partial class MainWindow : Window
 
     private void SetButtonPressed(bool pressed)
     {
-        var scale = pressed ? 0.98 : 1;
-        Motion.To(FlickScale, ScaleTransform.ScaleXProperty, scale, 80);
-        Motion.To(FlickScale, ScaleTransform.ScaleYProperty, scale, 80);
+        var scale = pressed ? 0.97 : 1;
+        var duration = pressed ? 60 : 90;
+        Motion.To(FlickScale, ScaleTransform.ScaleXProperty, scale, duration);
+        Motion.To(FlickScale, ScaleTransform.ScaleYProperty, scale, duration);
+        Motion.To(FlickOffset, TranslateTransform.YProperty, pressed ? 1 : 0, duration);
         UpdateFlickBackground();
     }
 
-    private void UpdateFlickBackground() =>
-        FlickButton.Background = _busy || _press == Press.Button || FlickButton.IsMouseOver ? SoftHoverBrush : SoftBrush;
-
-    /// <summary>
-    /// WPF 启动后会把一大堆托管页和 JIT 页留在工作集里，几分钟都不会放。
-    /// 一个"性能工具"自己占 140MB 说不过去，所以窗口稳定后主动放一次。
-    /// 只做一次：反复清自己会造成缺页，反而变慢。
-    /// </summary>
-    private void ScheduleSelfTrim()
+    private void UpdateFlickBackground()
     {
-        var once = new DispatcherTimer(TimeSpan.FromSeconds(4), DispatcherPriority.ApplicationIdle, (s, e) =>
-        {
-            if (!_closed && (_press != Press.None || _busy)) return;
-            ((DispatcherTimer)s!).Stop();
-            if (!_closed) TrimSelf();
-        }, Dispatcher);
-        once.Start();
-
-        // 之后改成按需：每分钟检查一次工作集，超过阈值才放，
-        // 避免固定周期把刚用热的分页又踢出去
-        var periodic = new DispatcherTimer(TimeSpan.FromMinutes(1), DispatcherPriority.ApplicationIdle,
-            (_, _) => TrimIfHeavy(), Dispatcher);
-        periodic.Start();
+        var color = _busy || _press == Press.Button || FlickButton.IsMouseOver ? SoftHoverColor : SoftColor;
+        Motion.Tint(ButtonFill, color, 100);
     }
 
-    /// <summary>
-    /// 工作集超过阈值才释放。WPF 的私有内存基本不动（约 120MB），
-    /// 但工作集会在两次释放之间从 17MB 一路爬回 100MB 以上。
-    /// </summary>
+    // 复用采样计时器。只在竖轨稳定闲置时检查工作集，避免打断交互或强制回收托管堆。
     private void TrimIfHeavy()
     {
-        if (_closed || _press != Press.None || _busy) return;
-        long workingSet;
-        using (var self = System.Diagnostics.Process.GetCurrentProcess())
-        {
-            workingSet = self.WorkingSet64;
-        }
-        if (workingSet < TrimThresholdBytes) return;
-        TrimSelf();
+        if (Environment.TickCount64 < _nextTrimCheck || !_isIdle || _snapping || !CanIdle
+            || _menu.IsOpen || _busy || _changingCleanAccess || _clipboardReading) return;
+        _nextTrimCheck = Environment.TickCount64 + 60_000;
+        using var self = Process.GetCurrentProcess();
+        if (self.WorkingSet64 >= TrimThresholdBytes) TrimSelf();
     }
 
     private void TrimSelf()
     {
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-
         var h = NativeMethods.OpenProcess(
             NativeMethods.PROCESS_SET_QUOTA | NativeMethods.PROCESS_QUERY_INFORMATION,
             false, Environment.ProcessId);
@@ -843,37 +808,10 @@ public partial class MainWindow : Window
     }
 
     // ---------------------------------------------------------------- 绘制
-    private void BuildMeter(Panel panel, Border[] cells)
-    {
-        for (var i = 0; i < CellCount; i++)
-        {
-            var cell = new Border
-            {
-                Height = CellHeight,
-                CornerRadius = new CornerRadius(2),
-                Background = _sunkenBrush,
-                Margin = new Thickness(0, 0, 0, i == CellCount - 1 ? 0 : CellGap)
-            };
-            cells[i] = cell;
-            panel.Children.Add(cell);
-        }
-    }
-
     private void Render()
     {
-        Paint(_cpuCells, _monitor.CpuPercent, _sunkenBrush);
-        Paint(_memCells, _monitor.MemoryPercent, _sunkenBrush);
-    }
-
-    private static void Paint(Border[] cells, double percent, Brush empty)
-    {
-        var lit = Math.Clamp((int)Math.Round(percent / 100.0 * cells.Length), 0, cells.Length);
-        for (var i = 0; i < cells.Length; i++)
-        {
-            var isLit = i >= cells.Length - lit;
-            var brush = isLit ? LitBrush : empty;
-            if (!ReferenceEquals(cells[i].Background, brush)) cells[i].Background = brush;
-        }
+        _cpuMeter.Paint(_monitor.CpuPercent);
+        _memMeter.Paint(_monitor.MemoryPercent);
     }
 
     private static Brush Freeze(SolidColorBrush b)
@@ -915,18 +853,49 @@ public partial class MainWindow : Window
         SnapTo(idle ? hidden : expanded, IdleSlideDuration);
     }
 
-    // 短加速和减速之间保持匀速，给 60 Hz 下的单帧步长留出余量。
-    private static double IdleEase(double phase)
+    // 位置、高度与文字均由同一相位推导，打断后可从当前画面反向运行。
+    private static double IdleEase(double t)
     {
-        if (phase > 1 - IdleEaseRamp) return 1 - IdleEase(1 - phase);
-        var eased = phase < IdleEaseRamp ? phase * phase / (2 * IdleEaseRamp) : phase - IdleEaseRamp / 2;
-        return eased / (1 - IdleEaseRamp);
+        t = Math.Clamp(t, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    // 两端仍为零速度，将中段峰值斜率由 1.5 降为 1.25，给像素取整和帧间隔波动留余量。
+    private static double IdleTravel(double phase)
+    {
+        var arc = phase * (1 - phase);
+        return IdleEase(phase) + 2 * arc * arc * (1 - 2 * phase);
+    }
+
+    private void ApplyIdleLayout(double phase)
+    {
+        var ms = phase * IdleSlideDuration;
+        var open = 1 - IdleTravel(phase);
+        var opacity = 1 - IdleEase(ms / IdleTextDuration);
+        foreach (var (section, height) in _idleSections)
+        {
+            section.Height = height * open;
+            section.Opacity = opacity;
+            section.IsHitTestVisible = opacity > 0;
+            section.Visibility = phase == 1 ? Visibility.Collapsed : Visibility.Visible;
+        }
+        MeterGap.Height = 4 + open;
+
+        // 保留原底板的短加减速，空槽由亮转暗时以短暂的内缘阴影保留轮廓。
+        var t = Math.Min(1, ms / IdlePanelDuration);
+        const double ramp = 0.12;
+        var edge = Math.Min(t, 1 - t);
+        var fade = (edge < ramp ? edge * edge / (2 * ramp) : edge - ramp / 2) / (1 - ramp);
+        if (t > 0.5) fade = 1 - fade;
+        CpuBackdrop.Opacity = MemBackdrop.Opacity = 1 - fade;
+        _sunkenBrush.Color = SunkenBrushColor + (IdleSunkenColor - SunkenBrushColor) * (float)fade;
+        _slotRim.Opacity = 0.30 * IdleEase((ms - 48) / 48) * (1 - IdleEase((ms - 108) / 54));
     }
 
     private void RenderIdleSnap(double phase)
     {
         if (_idleSnap is not { } dock) return;
-        var x = dock.ExpandedX + (dock.HiddenX - dock.ExpandedX) * IdleEase(phase);
+        var x = dock.ExpandedX + (dock.HiddenX - dock.ExpandedX) * IdleTravel(phase);
         if (phase == 0 && !_isIdle) _idleClipEdge = null;
         MoveIdleRail(phase, new Point(x, dock.CenterY));
         if (_motionFrames is not null)
@@ -939,18 +908,7 @@ public partial class MainWindow : Window
         {
             _idlePhase = phase;
             _idleResizeAnchor = anchor;
-            var amount = IdleEase(phase);
-            var faded = IdleEase(Math.Min(1, phase * IdleSlideDuration / IdleFadeDuration));
-            var visibility = phase == 1 ? Visibility.Collapsed : Visibility.Visible;
-            foreach (var (section, height) in _idleSections)
-            {
-                section.Height = height * (1 - amount);
-                section.Opacity = 1 - faded;
-                section.IsHitTestVisible = faded < 1;
-                section.Visibility = visibility;
-            }
-            MeterGap.Height = 5 - amount;
-            _sunkenBrush.Color = SunkenBrushColor + (IdleSunkenColor - SunkenBrushColor) * (float)faded;
+            ApplyIdleLayout(phase);
             // 让 SizeToContent 在提交这一帧的横坐标前测量新高度。
             UpdateLayout();
             _idleResizeAnchor = null;
@@ -986,18 +944,18 @@ public partial class MainWindow : Window
 
     private void OnTick(object? sender, EventArgs e)
     {
+        TrimIfHeavy();
         _monitor.Sample();
         Render();
         UpdateCleanupStatus();
         UpdateFullscreenVisibility();
-        if (++_tickCount % 15 == 0) TrimIfHeavy();
     }
 
     private void UpdateCleanupStatus()
     {
         int? seconds = _cleanupStarted is long started ? (int)Stopwatch.GetElapsedTime(started).TotalSeconds : null;
         if (seconds is int elapsed && !_showingCleanupFeedback)
-            FlickText.Text = $"清理中\n{elapsed}s";
+            SetFlickText($"清理中\n{elapsed}s", elapsed == 0 ? 0.25 : 0.8);
         _trayIcon?.UpdateTooltip((int)_monitor.MemoryPercent, SettingsWindow.CleanModeLabel(_settings.CleanMode), seconds);
     }
 
@@ -1043,6 +1001,7 @@ public partial class MainWindow : Window
         if (_busy || _changingCleanAccess) return;
         _busy = true;
         _cleanupStarted = Stopwatch.GetTimestamp();
+        CleanupHint.Text = $"{SettingsWindow.CleanModeLabel(_settings.CleanMode)}档清理中";
         UpdateFlickBackground();
         UpdateCleanupStatus();
         _ = CompleteCleanupAsync(_settings.CleanMode, ForegroundPid());
@@ -1050,58 +1009,64 @@ public partial class MainWindow : Window
 
     private async Task CompleteCleanupAsync(string mode, int foreground)
     {
-        string? fallbackNotice = null;
         var restoreIdle = false;
-        string label;
-        string? tooltip;
+        var noticeDelay = Task.CompletedTask;
+        CleanupFeedback? fallback = null;
+        CleanupFeedback feedback;
         try
         {
-            var result = mode == MemoryCleaner.Gentle
-                ? await Task.Run(() => MemoryCleaner.RunGentle(foreground))
-                : await Task.Run(() => ElevatedClean.RunTask(mode, foreground));
-            if (_closed) return;
-            if (mode != MemoryCleaner.Gentle && (result is null || result.Steps.All(step => step.Error is not null)))
+            MemoryCleaner.Result? result = null;
+            if (mode != MemoryCleaner.Gentle)
             {
-                fallbackNotice = "提权清理未响应，本次回落到温和档";
-                restoreIdle = ShowCleanupFeedback("未响应", fallbackNotice);
-                var fallback = Task.Run(() => MemoryCleaner.RunGentle(foreground));
-                await Task.WhenAll(fallback, Task.Delay(1200));
-                result = await fallback;
+                var run = await ElevatedClean.RunTask(mode, foreground);
+                if (_closed) return;
+                result = run.Result;
+                if (result is null || result.Steps.All(step => step.Error is not null))
+                {
+                    fallback = CleanupFeedback.Fallback(run.Failure);
+                    restoreIdle = ShowCleanupFeedback(fallback.Value);
+                    noticeDelay = Task.Delay(1200 + (restoreIdle ? Motion.Duration(IdleSlideDuration) : 0));
+                    result = null;
+                }
+            }
+
+            if (result is null)
+            {
+                result = await Task.Run(() => MemoryCleaner.RunGentle(foreground));
                 if (_closed) return;
             }
 
             _monitor.Sample();
             Render();
-            RefreshClipboard();
-
-            var errors = result?.Steps.Where(step => step.Error is not null).ToArray() ?? [];
-            var details = errors.Select(step => $"{step.Name} · {step.Error}");
-            if (fallbackNotice is not null) details = details.Prepend(fallbackNotice);
-            tooltip = fallbackNotice is not null || errors.Length > 0 ? string.Join(Environment.NewLine, details) : null;
-            var delta = result?.AvailableBefore is { } before
-                ? (long)_monitor.AvailableBytes - (long)before
-                : result?.ReleasedBytes ?? 0;
-            label = result is null || errors.Length == result.Steps.Length ? "未响应"
-                : errors.Length > 0 ? "部分完成"
-                : delta > 0 ? $"↓{delta / 1073741824.0:0.0}G" : "—";
+            feedback = CleanupFeedback.FromResult(result, _monitor.AvailableBytes);
         }
         catch (Exception e) when (e is Win32Exception or IOException or UnauthorizedAccessException
             or JsonException or InvalidOperationException)
         {
             if (_closed) return;
-            tooltip = fallbackNotice is null ? e.Message : fallbackNotice + Environment.NewLine + e.Message;
-            label = "未响应";
+            feedback = new CleanupFeedback("清理失败", e.Message);
         }
 
+        var elapsed = Stopwatch.GetElapsedTime(_cleanupStarted!.Value).TotalSeconds;
         _cleanupStarted = null;
         UpdateCleanupStatus();
-        var expanded = ShowCleanupFeedback(label, tooltip);
+        await noticeDelay;
+        if (_closed) return;
+        var actualMode = fallback.HasValue ? "温和" : SettingsWindow.CleanModeLabel(mode);
+        var details = $"上次清理 · {actualMode}档 · {elapsed:0.0} 秒\n";
+        if (fallback is { } notice)
+        {
+            details += notice.Detail + "\n";
+            feedback = feedback with { Label = "温和\n" + feedback.Label };
+        }
+        _lastCleanup = details + feedback.Detail;
+        var expanded = ShowCleanupFeedback(feedback with { Detail = _lastCleanup });
         restoreIdle |= expanded;
         await Task.Delay(2200 + (expanded ? Motion.Duration(IdleSlideDuration) : 0));
         if (_closed) return;
 
-        FlickText.Text = "FLICK";
-        FlickButton.ToolTip = null;
+        SetFlickText("FLICK");
+        RefreshCleanupHint();
         _busy = false;
         _showingCleanupFeedback = false;
         if (restoreIdle && CanIdle) SetIdle(true);
@@ -1109,14 +1074,27 @@ public partial class MainWindow : Window
         UpdateFlickBackground();
     }
 
-    private bool ShowCleanupFeedback(string label, string? tooltip)
+    private void RefreshCleanupHint()
+    {
+        var mode = SettingsWindow.CleanModeLabel(_settings.CleanMode);
+        CleanupHint.Text = $"点击清理内存 · {mode}档" + (_lastCleanup is null ? "" : "\n" + _lastCleanup);
+    }
+
+    private void SetFlickText(string label, double from = 0.25)
+    {
+        if (FlickText.Text == label) return;
+        FlickText.Text = label;
+        if (FlickSection.Opacity > 0 && IsVisible) Motion.Reveal(FlickText, from);
+    }
+
+    private bool ShowCleanupFeedback(CleanupFeedback feedback)
     {
         var wasIdle = _isIdle;
         _showingCleanupFeedback = true;
         SetIdle(false);
         ResetIdleTimer();
-        FlickText.Text = label;
-        FlickButton.ToolTip = tooltip;
+        SetFlickText(feedback.Label);
+        CleanupHint.Text = feedback.Detail;
         return wasIdle;
     }
 
@@ -1163,10 +1141,29 @@ public partial class MainWindow : Window
         _settingsWindow?.SyncClipboard();
     }
 
-    private void RefreshClipboard()
+    private async void RefreshClipboard()
     {
-        if (_settings.ClipboardEnabled) ShowClipboard(ClipboardInfo.Read());
-        else ClipLine.Text = "";
+        if (!_settings.ClipboardEnabled)
+        {
+            _clipboardPending = false;
+            ClipLine.Foreground = PlaceholderBrush;
+            ClipLine.Text = "已暂停";
+            return;
+        }
+        // 连续复制只保留最后一次刷新，旧读取不能覆盖暂停状态或较新的内容。
+        _clipboardPending = true;
+        if (_clipboardReading) return;
+        _clipboardReading = true;
+        try
+        {
+            while (_clipboardPending && !_closed)
+            {
+                _clipboardPending = false;
+                var info = await ClipboardInfo.ReadAsync();
+                if (!_closed && _settings.ClipboardEnabled && !_clipboardPending) ShowClipboard(info);
+            }
+        }
+        finally { _clipboardReading = false; }
     }
 
     private void ShowClipboard(ClipInfo info)

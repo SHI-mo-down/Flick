@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Text;
 using Flick.Native;
 
 namespace Flick.Services;
@@ -18,16 +17,20 @@ internal readonly record struct ClipInfo(ClipKind Kind, int Count, string Label)
 /// </summary>
 internal static class ClipboardInfo
 {
-    public static ClipInfo Read()
+    public static async Task<ClipInfo> ReadAsync()
     {
-        var opened = false;
-        for (var i = 0; i < 5 && !opened; i++)
+        for (var i = 0; i < 5; i++)
         {
-            opened = NativeMethods.OpenClipboard(IntPtr.Zero);
-            if (!opened) Thread.Sleep(50);
+            if (i > 0) await Task.Delay(50).ConfigureAwait(false);
+            if (await Task.Run(TryRead).ConfigureAwait(false) is { } info) return info;
         }
-        if (!opened) return ClipInfo.Empty;
+        return ClipInfo.Empty;
+    }
 
+    // 在同一线程打开和关闭剪贴板。空值表示暂时被占用。
+    private static ClipInfo? TryRead()
+    {
+        if (!NativeMethods.OpenClipboard(IntPtr.Zero)) return null;
         try
         {
             if (NativeMethods.IsClipboardFormatAvailable(NativeMethods.CF_HDROP))
