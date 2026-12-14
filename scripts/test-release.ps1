@@ -24,6 +24,21 @@ function Invoke-ReleaseFile([string]$File, [string]$Arguments, [int]$Expected = 
     if ($process.ExitCode -ne $Expected) { throw "$File exit $($process.ExitCode), expected $Expected" }
 }
 
+function Test-FlickStartup([string]$Directory) {
+    $app = Start-Process -FilePath "$Directory\Flick.exe" -WindowStyle Hidden -PassThru
+    try {
+        if (!$app.WaitForInputIdle(15000)) { throw "启动超时 $Directory" }
+        if ($app.WaitForExit(1500)) { throw "启动后意外退出 $Directory" }
+        Invoke-ReleaseFile $setup '/S' 1
+    } finally {
+        if (!$app.HasExited) {
+            [void]$app.CloseMainWindow()
+            if (!$app.WaitForExit(5000)) { $app.Kill(); $app.WaitForExit() }
+        }
+        $app.Dispose()
+    }
+}
+
 $checks = Get-Content "$dist\SHA256SUMS.txt"
 foreach ($file in $setup, $zip) {
     $hash = (Get-FileHash -LiteralPath $file).Hash
@@ -37,8 +52,9 @@ if (((Get-ChildItem -LiteralPath $portable -Name | Sort-Object) -join ',') -ne '
 Invoke-ReleaseFile "$portable\Flick.exe" '--clean-run' 2
 Write-Output 'PASS portable archive, checksums and startup'
 
-$mutex = [Threading.Mutex]::new($false, 'Local\FLICK_SINGLE_INSTANCE')
-try { Invoke-ReleaseFile $setup '/S' 1 } finally { $mutex.Dispose() }
+$settings = '{"clipboardEnabled":false,"cleanMode":"gentle"}'
+Set-Content "$portable\settings.json" $settings
+Test-FlickStartup $portable
 if (Test-Path -LiteralPath $install) { throw '运行中的应用未阻止安装' }
 Invoke-ReleaseFile $setup '/S'
 if ((Get-ItemPropertyValue $key DisplayVersion) -ne $version) { throw '卸载信息不符' }
@@ -51,8 +67,9 @@ if ((Test-Path "$install\Flick.portable") -or (Get-FileHash "$install\Flick.exe"
 Write-Output 'PASS active-instance guard, install, shortcut, registry and payload'
 
 New-Item -Path $config -ItemType Directory -Force | Out-Null
-$settings = '{"clipboardEnabled":false,"cleanMode":"gentle"}'
 Set-Content "$config\settings.json" $settings
+Test-FlickStartup $install
+Write-Output 'PASS both WPF applications reached input idle and stayed running'
 Set-Content "$install\keep.txt" 'test'
 if (!(Test-Path $runKey)) { New-Item -Path $runKey | Out-Null }
 Set-ItemProperty $runKey -Name FLICK -Value ('"' + $install + '\Flick.exe"')
