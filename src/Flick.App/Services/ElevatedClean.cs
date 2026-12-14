@@ -25,7 +25,12 @@ internal static class ElevatedClean
     private static readonly TimeSpan WorkerRunLimit = TimeSpan.FromSeconds(90);
     private static readonly TimeSpan RequestTtl = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan RunTimeout = WorkerRunLimit + RequestTtl + TimeSpan.FromSeconds(5);
+#if FLICK_SINGLE_FILE
+    // 发布包将运行时和程序集一并嵌入 EXE，管理员任务复制和校验同一个文件。
+    private static readonly string[] WorkerFiles = ["Flick.exe"];
+#else
     private static readonly string[] WorkerFiles = ["Flick.exe", "Flick.dll", "Flick.deps.json", "Flick.runtimeconfig.json"];
+#endif
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private static string WorkerDirectory => Path.Combine(

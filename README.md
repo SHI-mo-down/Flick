@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/SHI-mo-down/Flick/releases/latest"><strong>下载最新版</strong></a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#日常操作">日常操作</a> ·
   <a href="#清理档位">清理档位</a> ·
@@ -21,25 +22,40 @@
 
 ## 快速开始
 
-在 **Windows x64** 上安装 **.NET 10 SDK**，用 PowerShell 打开项目根目录。FLICK 使用 WPF，无第三方运行依赖。
+**Windows 10 / 11 · x64**　两种版本都自带 .NET 10，无需另装运行时。日常使用推荐安装版。
+
+| 下载 v0.1.0 | 如何使用 |
+| --- | --- |
+| [安装版 EXE](https://github.com/SHI-mo-down/Flick/releases/download/v0.1.0/FLICK-0.1.0-win-x64-setup.exe) | 双击安装，从开始菜单启动。设置保存在当前用户目录 |
+| [便携版 ZIP](https://github.com/SHI-mo-down/Flick/releases/download/v0.1.0/FLICK-0.1.0-win-x64-portable.zip) | 完整解压到可写目录，双击 `Flick.exe`。设置随文件夹迁移 |
+
+[版本说明](https://github.com/SHI-mo-down/Flick/releases/tag/v0.1.0) · [SHA-256 校验清单](https://github.com/SHI-mo-down/Flick/releases/download/v0.1.0/SHA256SUMS.txt)
+
+> **签名提示**　v0.1.0 的主程序和安装程序未签名，Windows SmartScreen 可能提示「Windows 已保护你的电脑」或「未知发布者」。请确认下载来源并核对校验值。若来源存疑，请勿运行。
+
+首次启动后，竖轨默认停靠在屏幕右侧。想免授权试用清理功能，可以右键竖轨，进入「设置」并选择「温和」。
+
+<details>
+<summary><strong>更新、迁移和卸载</strong></summary>
+
+- **安装版**　安装在当前用户的 `%LOCALAPPDATA%\FLICK`。先退出 FLICK，再运行新版安装程序即可更新。可从 Windows「设置 → 应用」卸载，个人设置保留在 `%APPDATA%\FLICK\settings.json`。
+- **便携版**　请让 `Flick.portable` 与 `Flick.exe` 在同一目录。更新时先退出，再将新包解压到原目录，保留 `settings.json`。迁移时复制整个文件夹即可。
+- **系统设置**　两个版本共用当前账户的开机自启项和管理员清理任务。若启用过，移除程序前请先关闭「开机自启」并右键选择「撤销管理员授权」。迁移便携版时也请先关闭自启，再从新位置开启。
+- **下载校验**　在下载目录用 PowerShell 运行 `Get-FileHash .\FLICK-0.1.0-win-x64-* -Algorithm SHA256`，与上方清单核对。哈希只能确认文件是否一致，无法证明发布者身份。
+
+</details>
+
+<details>
+<summary><strong>开发者从源码运行</strong></summary>
+
+在 Windows x64 上安装 .NET 10 SDK，用 PowerShell 打开项目根目录。
 
 ```powershell
 dotnet run -c Release `
   --project .\src\Flick.App
 ```
 
-首次启动后，竖轨默认停靠在屏幕右侧。想免授权试用清理功能，可以右键竖轨，进入「设置」并选择「温和」。
-
-<details>
-<summary><strong>安装到当前用户目录或更新已有版本</strong></summary>
-
-[安装脚本](scripts/install.ps1) 会重新构建 Release、停止正在运行的 Flick 进程，把文件复制到 `%LOCALAPPDATA%\FLICK` 并启动新版本。脚本还会尝试将已有的 FLICK 托盘图标设为常驻显示。
-
-```powershell
-.\scripts\install.ps1
-```
-
-需要登录后自动运行时，在「设置」中打开「开机自启」。停靠位置、剪贴板偏好和清理档位保存在 `%APPDATA%\FLICK\settings.json`。
+[源码安装脚本](scripts/install.ps1) 会停止正在运行的 Flick 进程并将构建产物写入安装版所在目录，适合开发调试。制作发行包请看[打包说明](docs/README.md#制作发行包)。
 
 </details>
 

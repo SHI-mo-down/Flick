@@ -29,6 +29,32 @@ node scripts/qa/fire.mjs idle-motion
 node scripts/qa/fire.mjs modes-async
 ```
 
+## 制作发行包
+
+在 GitHub 的 Actions 页面手动运行 [Windows release](../.github/workflows/windows-release.yml)，即可在独立的 Windows 环境构建未签名的发行包。[验收脚本](../scripts/test-release.ps1)会检查两版程序、安装、覆盖更新、卸载和配置保留。成功后可下载工作流产物，工作流不会自动发布版本。
+
+在 Windows x64 上使用 PowerShell 7、.NET 10 SDK 和 [NSIS 3](https://nsis.sourceforge.io/Download)。从项目根目录运行以下命令，若 `makensis.exe` 已在 PATH 中，可省略 `-MakeNSIS` 参数。
+
+```powershell
+.\scripts\release.ps1 -MakeNSIS 'C:\Tools\NSIS\Bin\makensis.exe'
+```
+
+[打包脚本](../scripts/release.ps1) 从项目文件读取版本号，生成包含运行时的单文件程序，并通过[安装脚本](../scripts/installer.nsi)制作当前用户安装版。在 `artifacts\v<版本号>\` 可找到以下三个文件。
+
+| 文件 | 内容 |
+| --- | --- |
+| `*-setup.exe` | 安装程序、开始菜单快捷方式和卸载入口 |
+| `*-portable.zip` | 主程序、便携标记和运行时许可说明 |
+| `SHA256SUMS.txt` | 两个发行包的 SHA-256 摘要 |
+
+发布前请核对设置页版本、Git 标签和下载链接。升级测试应确认设置未被覆盖，卸载测试应保留用户数据。发行包作为 GitHub Release 附件上传。
+
+### 可选的 Windows 代码签名
+
+默认构建未签名。要签名，请将 Windows SDK 的 [SignTool](https://learn.microsoft.com/windows/win32/seccrypto/signtool) 加入 PATH，在当前用户的个人证书库中准备具有私钥、信任链有效的代码签名证书。运行脚本时同时指定 `-CertificateThumbprint` 和 `-TimestampUrl`，分别传入证书的 40 位指纹和签发机构提供的 RFC 3161 时间戳地址。私钥留在证书库或硬件令牌中。
+
+脚本先签署主程序，再由 NSIS 在封装时签署卸载程序，最后签署安装包并生成校验清单。签名和时间戳使用 SHA-256。发布前请在干净的 Windows 环境核对三个文件的发布者和签名状态。[SmartScreen 信誉](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation)还会影响首次下载时的提示。
+
 ## 设计资源
 
 **FLICK / 拂** 取自指尖轻弹的动作。陶土色图标用负空间勾出字母 F，右下角留有折角。

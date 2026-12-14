@@ -12,6 +12,7 @@
     <ApplicationIcon>Assets\flick.ico</ApplicationIcon>
     <PlatformTarget>x64</PlatformTarget>
     <Version>0.1.0</Version>
+    <DefineConstants Condition="'$(PublishSingleFile)' == 'true'">$(DefineConstants);FLICK_SINGLE_FILE</DefineConstants>
     <Product>FLICK</Product>
     <Company>FLICK</Company>
   </PropertyGroup>

@@ -8,6 +8,7 @@ obj/
 docs/tmp/
 temp/
 _scratch/
+/artifacts/
 
 # 探针截图（一次性裁剪，不入库）
 assets/shots/_*.png

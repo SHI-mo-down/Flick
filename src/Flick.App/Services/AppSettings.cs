@@ -1,4 +1,4 @@
-// 在 AppData 中保存用户偏好和竖轨停靠位置。
+// 便携版把偏好和停靠位置保存在程序旁，安装版使用当前用户的 AppData。
 using System.IO;
 using System.Security;
 using System.Text.Json;
@@ -24,6 +24,9 @@ internal sealed class AppSettings
     {
         get
         {
+            if (File.Exists(Path.Combine(AppContext.BaseDirectory, "Flick.portable")))
+                return Path.Combine(AppContext.BaseDirectory, "settings.json");
+
             var folder = Environment.GetEnvironmentVariable("APPDATA");
             if (folder is null || !Path.IsPathFullyQualified(folder))
                 folder = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
